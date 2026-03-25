@@ -1,4 +1,4 @@
-Welcome to the NBIB25004U Metagenomics Analyses of Microbiome 2026!
+Welcome to the NBIB25004U Metagenomics Analyses of Microbiomes 2026!
 
 # Working on Mjølnir
 
