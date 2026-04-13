@@ -1,6 +1,6 @@
 Welcome to the NBIB25004U Metagenomics Analyses of Microbiomes 2026!
 
-# Working on Mjølnir
+# Working on Mjölnir
 
 ## Instructions on how to submit and manage jobs using SLURM
 ### Submitting jobs 
