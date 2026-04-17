@@ -21,19 +21,20 @@
   https://mjolnir-ucph.readthedocs.io/en/latest/monitor_jobs.html
 
 ## Working environments
-### Path to working directory
-`/maps/projects/course_1/scratch/<group#>`
-`|-- 01_raw_reads
-|-- 02_reads_preprocessing
-|-- 03_metaphlan_abd
-|-- 04_assembly_megahit
-|-- 05_binning_metabat2
-|-- 06_quality_checkm2
-|-- 07_all_hq_mags
-|-- 08_taxa_gtdbtk
-`-- logs
+### Path to working directory and structure
+```text
+/maps/projects/course_1/scratch/<group#>
 
-`
+├── 01_raw_reads
+├── 02_reads_preprocessing
+├── 03_metaphlan_abd
+├── 04_assembly_megahit
+├── 05_binning_metabat2
+├── 06_quality_checkm2
+├── 07_all_hq_mags
+├── 08_taxa_gtdbtk
+└── logs
+```
 
 ### Path to databases
 `/maps/projects/course_1/data/<db>`
