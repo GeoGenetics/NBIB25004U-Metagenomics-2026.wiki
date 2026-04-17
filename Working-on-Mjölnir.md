@@ -6,7 +6,20 @@
   `ssh <KU-ID>@mjolnirgate.unicph.domain`
 
 ## How to submit and manage jobs using SLURM
-### Submitting jobs 
+### Submitting jobs
+```text
+#!/bin/bash
+#SBATCH --job-name=<name>
+#SBATCH --output=<name>.%A.%a.out
+#SBATCH --error=<name>.%A.%a.err
+#SBATCH --array=1-10%4
+#SBATCH --time=00:04:00
+#SBATCH --partition=teaching  
+#SBATCH --qos=teaching
+#SBATCH --cpus-per-task=5
+#SBATCH --mem-per-cpu=50
+```
+
 - **Link to instructions:**<br>
   https://mjolnir-ucph.readthedocs.io/en/latest/submitting_jobs.html
 - **Modify your sbatch script to run on the course setup by following the instructions:**<br>
