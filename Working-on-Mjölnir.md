@@ -20,9 +20,12 @@ https://mjolnir-ucph.readthedocs.io/en/latest/cancel_jobs.html
 - **Link to instructions:**
 https://mjolnir-ucph.readthedocs.io/en/latest/monitor_jobs.html
 
-## Working directory
+## Working environments
 ### Path to working directory
 `/maps/projects/course_1/scratch/<group#>`
 
 ### Path to databases
 `/maps/projects/course_1/data/<db>`
+
+### Load modules
+https://mjolnir-ucph.readthedocs.io/en/latest/software.html#modules
