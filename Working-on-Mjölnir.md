@@ -1,5 +1,5 @@
 ## VPN access and login to Mjölnir
-- **Link to instructions:**  
+- **Link to instructions:**<br>
   https://mjolnirucph-help.freshdesk.com/support/solutions/articles/154000127142-vpn-access-and-login-to-mjolnir
 
 - **SSH login command:**  
@@ -7,17 +7,17 @@
 
 ## How to submit and manage jobs using SLURM
 ### Submitting jobs 
-- **Link to instructions:**
+- **Link to instructions:**<br>
   https://mjolnir-ucph.readthedocs.io/en/latest/submitting_jobs.html
-- **Modify your sbatch script to run on the course setup by following the instructions:**
+- **Modify your sbatch script to run on the course setup by following the instructions:**<br>
   https://mjolnirucph-help.freshdesk.com/support/solutions/articles/154000218956-using-the-teaching-qos-for-educational-sessions
 
 ### Cancelling jobs
-- **Link to instructions:**
+- **Link to instructions:**<br>
   https://mjolnir-ucph.readthedocs.io/en/latest/cancel_jobs.html
 
 ### Monitoring jobs
-- **Link to instructions:**
+- **Link to instructions:**<br>
   https://mjolnir-ucph.readthedocs.io/en/latest/monitor_jobs.html
 
 ## Working environments
