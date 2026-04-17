@@ -13,7 +13,7 @@ https://mjolnir-ucph.readthedocs.io/en/latest/submitting_jobs.html
  https://mjolnirucph-help.freshdesk.com/support/solutions/articles/154000218956-using-the-teaching-qos-for-educational-sessions
 
 ### Cancelling jobs
-- **Link to instructions:** 
+- **Link to instructions:**
 https://mjolnir-ucph.readthedocs.io/en/latest/cancel_jobs.html
 
 ### Monitoring jobs
