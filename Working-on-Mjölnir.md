@@ -5,7 +5,7 @@
 - **SSH login command:**  
   `ssh <KU-ID>@mjolnirgate.unicph.domain`
 
-## Instructions on how to submit and manage jobs using SLURM
+## How to submit and manage jobs using SLURM
 ### Submitting jobs 
 - **Link to instructions:**
 https://mjolnir-ucph.readthedocs.io/en/latest/submitting_jobs.html
@@ -19,3 +19,9 @@ https://mjolnir-ucph.readthedocs.io/en/latest/cancel_jobs.html
 ### Monitoring jobs
 - **Link to instructions:**
 https://mjolnir-ucph.readthedocs.io/en/latest/monitor_jobs.html
+
+## Working directory
+### Path to working directory
+`/maps/projects/course_1/scratch/<group#>`
+
+
