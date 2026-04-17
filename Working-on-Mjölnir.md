@@ -14,8 +14,8 @@
 #SBATCH --error=<name>.%A.%a.err
 #SBATCH --array=1-10%4
 #SBATCH --time=00:04:00
-#SBATCH --partition=teaching  
-#SBATCH --qos=teaching
+#SBATCH --reservation=NBIB25004U
+#SBATCH --account=teaching
 #SBATCH --cpus-per-task=5
 #SBATCH --mem-per-cpu=50
 ```
