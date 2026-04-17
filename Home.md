@@ -19,6 +19,9 @@ Welcome to the NBIB25004U Metagenomics Analyses of Microbiomes 2026!
 * Link to instructions: https://mjolnir-ucph.readthedocs.io/en/latest/monitor_jobs.html
 
 # Week 18 practical sessions
+## Objectives
+## Example workflow
+## Example results
 
 # Week 19 practical sessions
 
