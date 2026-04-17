@@ -1,7 +1,3 @@
-Welcome to the NBIB25004U Metagenomics Analyses of Microbiomes 2026!
-
-# Working on Mjölnir
-
 ## VPN access and login to Mjölnir
 - **Link to instructions:**  
   https://mjolnirucph-help.freshdesk.com/support/solutions/articles/154000127142-vpn-access-and-login-to-mjolnir
