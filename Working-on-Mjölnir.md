@@ -28,4 +28,5 @@
 `/maps/projects/course_1/data/<db>`
 
 ### Load modules
+- **Link to instructions:**<br>
 https://mjolnir-ucph.readthedocs.io/en/latest/software.html#modules
