@@ -12,7 +12,6 @@
 #SBATCH --job-name=<name>
 #SBATCH --output=<name>.%A.%a.out
 #SBATCH --error=<name>.%A.%a.err
-#SBATCH --array=1-10%4
 #SBATCH --time=00:04:00
 #SBATCH --reservation=NBIB25004U
 #SBATCH --account=teaching
