@@ -62,3 +62,11 @@ You will use the following commands regularly. All group members should commit t
 |```git push```           |Upload your commits to GitHub             |
 |```git status```         |See what has changed since previous commit|
 |```git log --oneline```  |View recent commit history                |
+
+> \[!TIP]
+>**Always** run ```git pull``` before you start working to avoid merge conflicts.
+
+
+## Peer learning
+
+All group repositories are visible to everyone in the course. This means that you can browse other groups' repos to view how they work on the same exercises. **This is encouraged!** - learning from different approaches is part of the course. Since each group works on a different dataset for the final project, there is no risk of copying others' work.
