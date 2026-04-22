@@ -34,3 +34,11 @@ Each weekly folder has a README with that week's objectives and a link to the de
 
 > \[!WARNING]
 > **NEVER** commit large data files (FASTQ, BAM, FASTA, etc) to git. By default, your team's repository will ignore them (using the hidden file .gitignore). Only commit scripts, notebooks, and small result summaries.
+
+
+## Repository structure
+
+|Folder               | What goes here                                 |
+|---------------------|------------------------------------------------|
+|week18-preprocessing/|Read QC, assembly, and binning                  |
+|week19-mags/         |MAG quality, taxonomy, and functional annotation|
