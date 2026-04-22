@@ -54,6 +54,11 @@ Each weekly folder contains a **data/** folder for input symlinks and a **result
 ## Git quick reference
 
 You will use the following commands regularly. All group members should commit their own work.
-|Command |What it does |
-|--------|-------------|
-|```git pull```|Get your teammates’ latest changes|
+|Command                  |What it does                              |
+|-------------------------|------------------------------------------|
+|```git pull```           |Get your teammates’ latest changes        |
+|```git add <files>```    |Stage files you want to save              |
+|```git commit -m "msg"```|Save a snapshot with a description        |
+|```git push```           |Upload your commits to GitHub             |
+|```git status```         |See what has changed since previous commit|
+|```git log --oneline```  |View recent commit history                |
