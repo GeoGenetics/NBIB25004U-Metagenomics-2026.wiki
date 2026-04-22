@@ -1,4 +1,4 @@
-Complete the following steps before the practical session in week 18.
+**Complete steps 1 to 4 before the practical session in week 18**
 
 ## Step 1 - Create a GitHub account
 
@@ -26,3 +26,12 @@ Once you accept, GitHub creates your group's repository automatically. Clone it 
 git clone https://github.com/geogenetics-edu/metagenomics-2026-<your-team>.git
 cd metagenomics-2026-<your-team>
 ```
+
+
+## Step 5 - Start working
+
+Each weekly folder has a README with that week's objectives and a link to the detailed instructions on the course's wiki. Follow the wiki and save your work in the corresponding folder.
+
+<div style="background-color: #f36363; padding: 10px; border: 1px solid #000000;">
+Warning!
+</div>
