@@ -33,4 +33,4 @@ cd metagenomics-2026-<your-team>
 Each weekly folder has a README with that week's objectives and a link to the detailed instructions on the course's wiki. Follow the wiki and save your work in the corresponding folder.
 
 > \[!WARNING]
-> To preserve your formatting within a list, make sure to indent non-fenced code blocks by eight spaces.
+> **NEVER** commit large data files (FASTQ, BAM, FASTA, etc) to git. By default, your team's repository will ignore them (using the hidden file .gitignore). Only commit scripts, notebooks, and small result summaries.
