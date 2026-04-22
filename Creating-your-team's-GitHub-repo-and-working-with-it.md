@@ -22,3 +22,7 @@ The class will be split into groups of 4 students. Each group will share a singl
 
 Once you accept, GitHub creates your group's repository automatically. Clone it on Mjølnir or on your local machine as follows:
 
+```bash
+git clone https://github.com/geogenetics-edu/metagenomics-2026-<your-team>.git
+cd metagenomics-2026-<your-team>
+```
