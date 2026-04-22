@@ -32,5 +32,5 @@ cd metagenomics-2026-<your-team>
 
 Each weekly folder has a README with that week's objectives and a link to the detailed instructions on the course's wiki. Follow the wiki and save your work in the corresponding folder.
 
-> \[!TIP]
+> \[!WARNING]
 > To preserve your formatting within a list, make sure to indent non-fenced code blocks by eight spaces.
