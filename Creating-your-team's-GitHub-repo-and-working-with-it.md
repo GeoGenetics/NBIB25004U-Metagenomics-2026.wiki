@@ -49,3 +49,11 @@ Each weekly folder has a README with that week's objectives and a link to the de
 |scripts/                   |Shared utility scripts your group writes       |
 
 Each weekly folder contains a **data/** folder for input symlinks and a **results/** folder for outputs. Your team's repository will ignore the contents of the **results/** folders (using the hidden file .gitignore).
+
+
+## Git quick reference
+
+You will use the following commands regularly. All group members should commit their own work.
+|Command |What it does |
+|--------|-------------|
+|```git pull```|Get your teammates’ latest changes|
