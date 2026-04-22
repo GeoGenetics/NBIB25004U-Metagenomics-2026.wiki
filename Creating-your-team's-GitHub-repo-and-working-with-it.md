@@ -38,7 +38,14 @@ Each weekly folder has a README with that week's objectives and a link to the de
 
 ## Repository structure
 
-|Folder               | What goes here                                 |
-|---------------------|------------------------------------------------|
-|week18-preprocessing/|Read QC, assembly, and binning                  |
-|week19-mags/         |MAG quality, taxonomy, and functional annotation|
+|Folder                    | What goes here                                 |
+|--------------------------|------------------------------------------------|
+|week18-preprocessing/     |Read QC, assembly, and binning                  |
+|week19-mags/              |MAG quality, taxonomy, and functional annotation|
+|week20-community-analysis/|Diversity metrics, phyloseq, ordination         |
+|week21-differential/      |Differential abundance testing, machine learning|
+|project/                  |Your group project (weeks 22–24)                |
+|report/                   |Final report (start from report-template.md)    |
+|scripts/                   |Shared utility scripts your group writes       |
+
+Each weekly folder contains a **data/** folder for input symlinks and a **results/** folder for outputs. Your team's repository will ignore the contents of the **results/** folders (using the hidden file .gitignore).
