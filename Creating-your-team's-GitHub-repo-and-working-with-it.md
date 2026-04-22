@@ -1,8 +1,24 @@
+Complete the following steps before the practical session in week 18.
+
 ## Step 1 - Create a GitHub account
 
 In order to access this course's GitHub classroom, and to create the repository you will be working with throughout this course you will need a GitHub account. If you do not already have one, create one by signing up at [github.com/signup](https://github.com/signup). You may use either your KU email or a personal email.
+
 
 ## Step 2 - Accept the invitation to the GitHub classroom
 
 To join the GitHub classroom created for this course, accept the following invitation from your instructors:
 [Join the GitHub classroom for the course Metagenomic Analyses of Microbiomes 2026](https://classroom.github.com/a/chnnVZoE)
+
+Sign in with your GitHub account when prompted.
+
+
+## Step 3 - Join your team
+
+The class will be split into groups of 4 students. Each group will share a single repository for all practicals (weeks 18 to 21) and the final project (weeks 22 to 24). The first member of each group creates the team (e.g. "group-1"). The remaining 3 group members join the same team. **Coordinate with your group beforehand to avoid creating duplicate teams for your group**. A maximum of 4 members will be allowed per team.
+
+
+## Step 4 - Clone your repository
+
+Once you accept, GitHub creates your group's repository automatically. Clone it on Mjølnir or on your local machine as follows:
+
