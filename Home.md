@@ -7,7 +7,7 @@ This wiki is organised into separate pages covering key topics and weekly practi
 - **Working on Mjölnir**  
   Instructions for accessing the HPC system, logging in, and managing jobs.
 
-- **Creating your team's GitHub repo**
+- **Creating your team's GitHub repo** 
   Instructions for joining the course's GitHub classroom, and creating your team's GitHub repo
 
 - **Week 18 practical sessions**  
