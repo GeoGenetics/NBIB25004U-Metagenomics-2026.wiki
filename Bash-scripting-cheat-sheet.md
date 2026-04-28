@@ -1,28 +1,28 @@
 ## Navigating in Unix/HPC
 ```
-pwd                       # Display the current working directory
-ls                        # List the contents of the current directory
-ls -a | --all             # List all contents, including hidden files
-ls -l                     # List detailed listing (permissions, size, date)
-ls -lh | --human-readable # Show detailed listing with readable file sizes
-ls -t                     # Sort contents by last modified time (newest first)
-ls -lrt                   # Sort by modification time (oldest first, detailed view)
-tree                      # Display directory structure as a tree
-tree -d                   # Display directory structure (directories only)
-cd foo                    # Change into the 'foo' subdirectory
-cd                        # Navigate to the home directory
-cd ~                      # Navigate to the home directory
-cd -                      # Return to the previous directory
+pwd                         # Display the current working directory
+ls                          # List the contents of the current directory
+ls -a | --all               # List all contents, including hidden files
+ls -l                       # List detailed listing (permissions, size, date)
+ls -lh | --human-readable   # Show detailed listing with readable file sizes
+ls -t                       # Sort contents by last modified time (newest first)
+ls -lrt                     # Sort by modification time (oldest first, detailed view)
+tree                        # Display directory structure as a tree
+tree -d                     # Display directory structure (directories only)
+cd foo                      # Change into the 'foo' subdirectory
+cd                          # Navigate to the home directory
+cd ~                        # Navigate to the home directory
+cd -                        # Return to the previous directory
 ```
 
 ## Creating and Deleting Directories
 ```
-mkdir foo                        # Create a directory named 'foo'
+mkdir foo                       # Create a directory named 'foo'
 mkdir -p foo                    # Create 'foo' if it does not exist; no error if it already exists
 mkdir foo bar                   # Create multiple directories ('foo' and 'bar')
 mkdir -p foo/bar                # Create nested directories; parent directories are created if needed
-rmdir foo                        # Delete empty directory
-rm -r|--recursive foo            # Delete directory including contents
+rmdir foo                       # Delete empty directory
+rm -r|--recursive foo           # Delete directory including contents
 ```
 ## Writing Files
 ```
@@ -72,15 +72,17 @@ Permissions are assigned to three groups:
 
 ## Modifying Permissions (chmod)
 ```
-ls -l /foo.sh            # List file permissions
-chmod 755 foo.sh         # Set permissions to rwxr-xr-x
-chmod 644 foo.sh         # Set permissions to rw-r--r--
-chmod u+x foo.sh         # Give the user execute permission
-chmod g+x foo.sh         # Give the group execute permission
-chmod u-x,g-x foo.sh     # Take away the user and group execute permission
-chmod u+x,g+x,o+x foo.sh # Give everybody execute permission
-chmod a+x foo.sh         # Give everybody execute permission
-chmod +x foo.sh          # Give everybody execute permission
+ls -l /foo.sh             # List file permissions
+chmod 755 foo.sh          # Set permissions to rwxr-xr-x, make it executable safely
+chmod 644 foo.sh          # Set permissions to rw-r--r--, safe readable script
+chmod u+x foo.sh          # Give the user execute permission
+chmod g+x foo.sh          # Give the group execute permission
+chmod g+rwx foo.sh        # Give read, write, and execute permissions to group
+chmod u-x,g-x foo.sh      # Take away the user and group execute permission
+chmod u+x,g+x,o+x foo.sh  # Give everybody execute permission
+chmod a+x foo.sh          # Give everybody execute permission
+chmod +x foo.sh           # Give everybody execute permission
+chmod a+rwx foo.sh        # Give read, write, and execute permissions to everyone, it means * Anyone can **Modify** the file and **Delete** or **Overwrite** it
 ```
 
 ## Bash scripting cheat sheet
