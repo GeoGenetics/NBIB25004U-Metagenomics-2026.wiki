@@ -87,4 +87,4 @@ chmod a+rwx foo.sh        # Give read, write, and execute permissions to everyon
 
 ## Bash scripting cheat sheet
 This content is adapted from: https://github.com/RehanSaeed/Bash-Cheat-Sheet?tab=readme-ov-file
-https://devhints.io/bash
+Another useful link: https://devhints.io/bash
