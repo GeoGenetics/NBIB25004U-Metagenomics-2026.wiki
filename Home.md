@@ -10,7 +10,7 @@ This wiki is organised into separate pages covering key topics and weekly practi
 - **Creating your team's GitHub repo**   
   Instructions for joining the course's GitHub classroom, and creating your team's GitHub repo
 
-- **Tips for bash scripting**
+- **Bash scripting cheat sheet**
 
 - **Week 18 practical sessions**  
 
