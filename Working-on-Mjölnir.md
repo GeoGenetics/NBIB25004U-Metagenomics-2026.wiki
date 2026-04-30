@@ -16,7 +16,7 @@
 #SBATCH --reservation=NBIB25004U
 #SBATCH --account=teaching
 #SBATCH --cpus-per-task=5
-#SBATCH --mem-per-cpu=50
+#SBATCH --mem-per-cpu=10
 ```
 
 - **Link to instructions:**<br>
