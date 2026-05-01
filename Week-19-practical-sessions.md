@@ -7,8 +7,8 @@ In this practical you will taxonomically classify and functionally annotate MAGs
 1. **Filter high-quality MAGs**
 2. **MAG taxonomic classification with [GTDB-Tk](https://github.com/Ecogenomics/GTDBTk)**  
 3. **Protein annotation with [Bakta](https://github.com/oschwengers/bakta)** 
-4. **Carbohydrate-active enzymes (CAZymes) annotation**
-
+4. **Carbohydrate-active enzymes (CAZymes) annotation with [dbCAN](https://github.com/bcb-unl/run_dbcan)**
+4. **Identify secondary metabolite biosynthesis gene clusters annotation with [antiSMASH](https://antismash.secondarymetabolites.org/#!/about)**
 ---
 
 ## 🧪 1. Extract High-Quality MAGs (Step-by-Step)
