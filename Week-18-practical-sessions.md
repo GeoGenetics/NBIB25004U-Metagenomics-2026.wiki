@@ -1563,6 +1563,20 @@ sbatch ./scripts/11_taxa_gtdbtk_v2.sh \
     -o ./08_taxa_gtdbtk
 ```
 
+# List of Files to push to the GitHub Repo
+
+```
+02_reads_preprocessing/<body_site>/<sample_accession>/<sample_accession>_fastp_report.html
+02_reads_preprocessing/<body_site>/<sample_accession>/cleaned/<sample_accession>.hostreads
+02_reads_preprocessing/<body_site>/<sample_accession>/cleaned/<sample_accession>.metareads
+03_metaphlan_abd/merged_metaphlan_abd_table.txt
+04_assembly_megahit/assembly_general_stats.txt
+05_binning_metabat2/<body_site>/<sample_accession>/<sample_accession>.tsv
+06_quality_checkm2/quality_report.tsv
+scripts/*
+```
+
+
 ### Key differences between the reference scripts and the core commands
 
 The reference scripts add several features on top of the core commands shown in the main tutorial:
