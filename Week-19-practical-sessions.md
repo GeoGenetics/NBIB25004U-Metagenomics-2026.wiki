@@ -29,17 +29,19 @@ set -euo pipefail
 
 ---
 
-### 🔹 Step 2 — Define input/output paths
+### 🔹 Step 2 — Define input/output paths (setting variables)
 ```bash
 MAGS_DIR="/maps/projects/course_1/people/fvb335/07_all_hq_mags/"
 CHECKM2_file="/maps/projects/course_1/people/fvb335/06_quality_checkm2/quality_report.tsv"
 HQ_DIR="/maps/projects/course_1/scratch/<group#>/<group-project-group-#>/07_1_hq_mags/"
 EXTENSION="fa"
 ```
----
+> 💡 **Note on variables**
+> We define input and output paths once at the beginning of the script.  
+> These variables can then be reused throughout the script by referencing them with the `$` sign.  
+> For example, the variable `MAGS_DIR` can later be accessed as `$MAGS_DIR`.
 
 > ⚠️ **Notes on Input Data & Permissions**
-
 > 📂 **Input data source**  
 > The MAGs and CheckM2 results come from **Jonas’ output directory**.  
 > This ensures everyone works with the **same input data**, giving consistent and comparable results across the class.
@@ -53,6 +55,7 @@ EXTENSION="fa"
 
 
 ### 🔹 Step 3 — Check inputs exist
+Here we are using variables we set in Step 2
 ```bash
 echo "Checking inputs..."
 [[ -d "$MAGS_DIR" ]] || { echo "❌ Missing directory: $MAGS_DIR"; exit 1; }
@@ -149,7 +152,10 @@ INPUT_DIR="/maps/projects/course_1/scratch/<group#>/<group-project-group-#>/07_1
 OUT_DIR="/maps/projects/course_1/scratch/<group#>/<group-project-group-#>/08_gtdbtk/"
 DB="/maps/projects/course_1/data/gtdb232/release232"
 ```
-
+> 💡 **Note on variables**
+> We define input and output paths once at the beginning of the script.  
+> These variables can then be reused throughout the script by referencing them with the `$` sign.  
+> For example, the variable `INPUT_DIR` can later be accessed as `$INPUT_DIR`.
 ---
 
 ### 🔹 Step 3 — Load GTDB-Tk environment
