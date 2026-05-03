@@ -170,8 +170,8 @@ export PATH=/opt/shared_software/shared_envmodules/conda/gtdbtk-2.7.0/bin:$PATH
 command -v gtdbtk >/dev/null 2>&1 || {
     echo "ERROR: gtdbtk not found"
     exit 1
-gtdbtk --version
 }
+gtdbtk --version
 ```
 
 ---
