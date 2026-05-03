@@ -160,7 +160,8 @@ DB="/maps/projects/course_1/data/gtdb232/release232"
 
 ### 🔹 Step 3 — Load GTDB-Tk environment
 ```bash
-export PATH=/opt/shared_software/shared_envmodules/conda/gtdbtk-2.7.0/bin:$PATH
+export PATH=/opt/shared_software/shared_envmodules/conda/gtdbtk-2.7.1/bin:$PATH
+export GTDBTK_DATA_PATH="$DB"
 ```
 
 ---
@@ -168,10 +169,10 @@ export PATH=/opt/shared_software/shared_envmodules/conda/gtdbtk-2.7.0/bin:$PATH
 ### 🔹 Step 4 — Check GTDB-Tk installation
 ```bash
 command -v gtdbtk >/dev/null 2>&1 || {
-    echo "ERROR: gtdbtk not found"
+    echo "ERROR: 'gtdbtk' not found in PATH." >&2
     exit 1
 }
-gtdbtk --version
+gtdbtk --version  
 ```
 
 ---
