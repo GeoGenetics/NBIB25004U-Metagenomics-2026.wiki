@@ -149,7 +149,7 @@ echo "=========================================="
 
 ---
 
-## 🧬 2. GTDB-Tk Classification (Step-by-Step)
+## 🧬 2. GTDB-Tk Classification 
 
 ### 🔹 Step 1 — SLURM header + safety
 ```bash
@@ -250,7 +250,7 @@ cut -f2 /maps/projects/course_1/scratch/<group#>/<group-project-group-#>/08_gtdb
 
 > 🧠 Discussion: Does MAG recovery reflect the real community?
 
-## 🧫 3. Protein Annotation with Bakta (Step-by-Step)
+## 🧫 3. Protein Annotation with Bakta 
 
 [Bakta](https://github.com/oschwengers/bakta) calls genes and assigns rich functional labels (CDS, rRNA, tRNA, ncRNA, CRISPR, …). It is the modern, GenBank-compliant replacement for Prokka and is what we use for everything downstream. We use the **light** Bakta database (`bakta_db_light`) to keep runtimes manageable.
 
@@ -383,22 +383,14 @@ done
 echo "Done."
 ```
 
-> ⚠️ **Re-running**
-> The script skips any genome that already has a `<sample>.gff3` output, so re-submitting after a crash is safe. `--force` is set on the Bakta call only to overwrite a partial output folder for the current genome.
-
-> 📂 **What you get** (per genome, in `09_annotation_bakta_ref/<sample>/` in class)
-> - `<sample>.gff3` — annotation in GFF3 format
-> - `<sample>.faa` — predicted proteins (used by dbCAN below)
-> - `<sample>.gbff`, `.tsv`, `.json`, `.txt` — additional formats / summary
-
 ---
+## 🍬 4. CAZyme Annotation with dbCAN 
 
-## 🍬 4. CAZyme Annotation with dbCAN (Step-by-Step)
-
-[run_dbCAN](https://github.com/bcb-unl/run_dbcan) annotates carbohydrate-active enzymes by comparing predicted proteins against the [CAZy](http://www.cazy.org/) database (using HMMER, DIAMOND and dbCAN-sub). The relevant families for us are mostly **GHs** (glycoside hydrolases) and **PLs** (polysaccharide lyases) — these tell you what kinds of polysaccharides each genome can break down. We feed dbCAN the **`.faa` proteomes produced by Bakta** in step 3.
+[run_dbCAN](https://github.com/bcb-unl/run_dbcan) annotates carbohydrate-active enzymes by comparing predicted proteins against the [CAZy](http://www.cazy.org/) database (using HMMER, DIAMOND and dbCAN-sub). The relevant families for us are mostly **GHs** (glycoside hydrolases) and **PLs** (polysaccharide lyases) — these tell you what kinds of carbohydrates / polysaccharides each genome can break down. We feed dbCAN the **`.fna` Bakta-annotated genome files** from step 3 and let dbCAN run its own gene prediction (`--mode prok`).
 
 > 🧬 **Input during class**
 > The default `INPUT_DIR` points at the in-class Bakta output (`09_annotation_bakta_ref/`). After the class, change `_ref` → no suffix in both paths to run on your HQ MAGs.
+
 
 ### 🔹 Step 1 — SLURM header + safety settings
 
@@ -421,7 +413,7 @@ set -euo pipefail
 ### 🔹 Step 2 — Define input/output paths (setting variables)
 
 ```bash
-# In class: run on Bakta proteomes from the three shared reference genomes.
+# In class: run on Bakta-annotated genomes from the three shared reference genomes.
 # After class: swap to your HQ-MAG Bakta output and drop the _ref suffix:
 #   INPUT_DIR="/maps/projects/course_1/scratch/<group_#>/<group-project-group-#>/09_annotation_bakta/"
 #   OUT_DIR="/maps/projects/course_1/scratch/<group_#>/<group-project-group-#>/10_annotation_cazymes/"
@@ -465,15 +457,15 @@ mkdir -p "$OUT_DIR"
 
 ---
 
-### 🔹 Step 6 — Collect Bakta proteomes (.faa)
+### 🔹 Step 6 — Collect Bakta-annotated genomes (.fna)
 
 ```bash
-mapfile -t FAAS < <(ls "$INPUT_DIR"/*/*.faa 2>/dev/null | sort)
-[[ "${#FAAS[@]}" -gt 0 ]] || { echo "❌ No .faa files found in $INPUT_DIR"; exit 1; }
+mapfile -t FNAS < <(ls "$INPUT_DIR"/*/*.fna 2>/dev/null | sort)
+[[ "${#FNAS[@]}" -gt 0 ]] || { echo "❌ No .fna files found in $INPUT_DIR"; exit 1; }
 ```
 
-> 💡 **Why `*/*.faa`?**
-> Bakta writes one folder per genome, so the `.faa` files live one level deeper than the input genomes did. The double wildcard catches them all.
+> 💡 **Why `*/*.fna`?**
+> Bakta writes one folder per genome, so the `.fna` files live one level deeper than the input genomes did. The double wildcard catches them all — exactly one `.fna` per genome (unlike `.faa`, which has duplicates from `_hypotheticals.faa`).
 
 ---
 
@@ -481,21 +473,21 @@ mapfile -t FAAS < <(ls "$INPUT_DIR"/*/*.faa 2>/dev/null | sort)
 
 ```bash
 echo "=========================================="
-echo "Running dbCAN on Bakta proteomes..."
+echo "Running dbCAN on Bakta-annotated genomes..."
 echo "Input:    $INPUT_DIR"
 echo "Output:   $OUT_DIR"
 echo "Database: $DB"
-echo "Genomes:  ${#FAAS[@]}"
+echo "Genomes:  ${#FNAS[@]}"
 echo "=========================================="
 ```
 
 ---
 
-### 🔹 Step 8 — Loop over proteomes and run dbCAN
+### 🔹 Step 8 — Loop over genomes and run dbCAN
 
 ```bash
-for faa in "${FAAS[@]}"; do
-    sample=$(basename "$faa" .faa)
+for f in "${FNAS[@]}"; do
+    sample=$(basename "$f" .fna)
     sample_out="$OUT_DIR/$sample"
 
     # Skip if already annotated
@@ -505,10 +497,10 @@ for faa in "${FAAS[@]}"; do
     fi
 
     mkdir -p "$sample_out"
-    echo "[$sample] Annotating CAZymes from $faa"
+    echo "[$sample] Annotating CAZymes from $f"
 
     run_dbcan CAZyme_annotation \
-        --input_raw_data "$faa" \
+        --input_raw_data "$f" \
         --mode protein \
         --output_dir "$sample_out" \
         --db_dir "$DB" \
@@ -520,14 +512,9 @@ done
 echo "Done."
 ```
 
-> 📂 **What you get** (per genome, in `10_annotation_cazymes_ref/<sample>/` in class)
-> - `overview.tsv` — one row per protein with predicted CAZy family and substrate.
-> - Tool-specific outputs from HMMER, DIAMOND and dbCAN-sub.
-
-> ⚠️ **Memory**
-> dbCAN can use a lot of memory on long proteomes. If you hit OOM, drop `--cpus-per-task` to 10 (still 60 GB) or split very large genomes into separate jobs.
-
 ---
+
+
 
 ### 🔹 (Optional) Step 9 — Per-genome CAZyme summary
 
