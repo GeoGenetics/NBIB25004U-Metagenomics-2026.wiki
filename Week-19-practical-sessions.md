@@ -270,7 +270,6 @@ cut -f2 /maps/projects/course_1/scratch/<group#>/<group-project-group-#>/08_gtdb
 #SBATCH --reservation=NBIB25004U
 #SBATCH --account=teaching
 
-set -euo pipefail
 ```
 
 ---
@@ -382,11 +381,66 @@ done
 
 echo "Done."
 ```
+## 🦠 3.1 Beta-lactam look-up
+ 
+Bakta's `.gff3` output is a plain-text annotation table. Once it's done, we can quickly query it for any gene family of interest — here, **β-lactamases** (genes that confer resistance to β-lactam antibiotics like penicillins and cephalosporins). We'll start with one genome to learn the syntax, then scan across all genomes at once.
+ 
+> 🧬 **Run on a login node**
+> These are quick `grep` queries — no SLURM needed. Run them from the directory that contains `09_annotation_bakta_ref/` (or use absolute paths).
+ 
+### 🔹 Step 1 — Inspect a single genome's GFF3
+ 
+```bash
+cat 09_annotation_bakta_ref/Lactobacillus_crispatus/Lactobacillus_crispatus.gff3
+```
+ 
+> 💡 **What you're looking at**
+> Each non-comment line describes one feature (CDS, tRNA, rRNA, …) with attributes like `ID=…;Name=…;gene=…;product=…` in the last column. Useful attributes for our look-up are `Name=` (curated short label) and `gene=` (gene symbol, e.g. `bla`).
+ 
+---
+ 
+### 🔹 Step 2 — Find β-lactamase entries in one genome
+ 
+```bash
+grep -i "Name=Beta-lactamase;" 09_annotation_bakta_ref/Lactobacillus_crispatus/Lactobacillus_crispatus.gff3
+```
+ 
+> 💡 **Why `-i`?**
+> Case-insensitive match — Bakta sometimes capitalises differently (`Beta-lactamase` vs `beta-lactamase`). The trailing `;` anchors the match to the end of the `Name=` attribute so we don't catch substrings like `Name=Beta-lactamase-domain-protein`.
+ 
+---
+ 
+### 🔹 Step 3 — Count them
+ 
+```bash
+grep -i -c "Name=Beta-lactamase;" 09_annotation_bakta_ref/Lactobacillus_crispatus/Lactobacillus_crispatus.gff3
+```
+ 
+> 💡 **What `-c` does**
+> `grep -c` prints the **count** of matching lines instead of the lines themselves. A `0` here means no β-lactamases were annotated in that genome.
+ 
+---
+ 
+### 🔹 Step 4 — Scan across all annotated genomes
+ 
+```bash
+grep -iE "Name=.*beta-lactamase|gene=bla;" 09_annotation_bakta_ref/*/*.gff3 \
+    | grep -v -iE "domain|inhibitor|pepsy" \
+    | cut -d: -f1 | sort | uniq -c
+```
+ 
+> 💡 **What each piece does**
+> - `grep -iE "Name=.*beta-lactamase|gene=bla;"` — case-insensitive **extended regex** that matches either a `Name=` attribute containing `beta-lactamase` *or* a `gene=bla;` symbol.
+> - `grep -v -iE "domain|inhibitor|pepsy"` — `-v` **excludes** noise hits: standalone β-lactamase domains in unrelated proteins, β-lactamase **inhibitor** proteins, and PepSY-domain proteins (which sometimes carry the same Pfam clan annotation but aren't true β-lactamases).
+> - `cut -d: -f1` — when grep searches multiple files it prefixes each match with `path:line`; `cut -d: -f1` keeps only the file path.
+> - `sort | uniq -c` — counts how many surviving hits came from each genome.
+ 
+
 
 ---
-## 🍬 4. CAZyme Annotation with dbCAN 
+## 🍬 4. CAZyme Annotation with dbCAN
 
-[run_dbCAN](https://github.com/bcb-unl/run_dbcan) annotates carbohydrate-active enzymes by comparing predicted proteins against the [CAZy](http://www.cazy.org/) database (using HMMER, DIAMOND and dbCAN-sub). The relevant families for us are mostly **GHs** (glycoside hydrolases) and **PLs** (polysaccharide lyases) — these tell you what kinds of carbohydrates / polysaccharides each genome can break down. We feed dbCAN the **`.fna` Bakta-annotated genome files** from step 3 and let dbCAN run its own gene prediction (`--mode prok`).
+[run_dbCAN](https://github.com/bcb-unl/run_dbcan) annotates carbohydrate-active enzymes by comparing predicted proteins against the [CAZy](http://www.cazy.org/) database (using HMMER, DIAMOND and dbCAN-sub). The relevant families for us are mostly **GHs** (glycoside hydrolases) and **PLs** (polysaccharide lyases) — these tell you what kinds of carbohydrates / polysaccharides each genome can break down. We feed dbCAN the **`<sample>.faa`** file produced by Bakta in step 3 with `--mode protein`.
 
 > 🧬 **Input during class**
 > The default `INPUT_DIR` points at the in-class Bakta output (`09_annotation_bakta_ref/`). After the class, change `_ref` → no suffix in both paths to run on your HQ MAGs.
@@ -405,7 +459,6 @@ echo "Done."
 #SBATCH --reservation=NBIB25004U
 #SBATCH --account=teaching
 
-set -euo pipefail
 ```
 
 ---
@@ -457,15 +510,15 @@ mkdir -p "$OUT_DIR"
 
 ---
 
-### 🔹 Step 6 — Collect Bakta-annotated genomes (.fna)
+### 🔹 Step 6 — Enumerate genomes via .fna
 
 ```bash
-mapfile -t FNAS < <(ls "$INPUT_DIR"/*/*.fna 2>/dev/null | sort)
-[[ "${#FNAS[@]}" -gt 0 ]] || { echo "❌ No .fna files found in $INPUT_DIR"; exit 1; }
+mapfile -t bins < <(ls "$INPUT_DIR"/*/*.fna 2>/dev/null | sort)
+[[ "${#bins[@]}" -gt 0 ]] || { echo "❌ No .fna files found in $INPUT_DIR"; exit 1; }
 ```
 
-> 💡 **Why `*/*.fna`?**
-> Bakta writes one folder per genome, so the `.fna` files live one level deeper than the input genomes did. The double wildcard catches them all — exactly one `.fna` per genome (unlike `.faa`, which has duplicates from `_hypotheticals.faa`).
+> 💡 **Why enumerate on `.fna`?**
+> Bakta writes one folder per genome, with both `<sample>.faa` and `<sample>_hypotheticals.faa` inside. Listing `*.faa` would yield two paths per genome and run dbCAN twice. The `.fna` file is unique per genome — perfect as the loop anchor. We then look up the canonical `<sample>.faa` inside the loop body for the actual annotation.
 
 ---
 
@@ -477,7 +530,7 @@ echo "Running dbCAN on Bakta-annotated genomes..."
 echo "Input:    $INPUT_DIR"
 echo "Output:   $OUT_DIR"
 echo "Database: $DB"
-echo "Genomes:  ${#FNAS[@]}"
+echo "Genomes:  ${#bins[@]}"
 echo "=========================================="
 ```
 
@@ -486,21 +539,28 @@ echo "=========================================="
 ### 🔹 Step 8 — Loop over genomes and run dbCAN
 
 ```bash
-for f in "${FNAS[@]}"; do
-    sample=$(basename "$f" .fna)
+for bin in "${bins[@]}"; do
+    sample=$(basename "$bin" .fna)
     sample_out="$OUT_DIR/$sample"
+    faa_file="$INPUT_DIR/$sample/$sample.faa"
 
-    # Skip if already annotated
+    # Make sure the protein file actually exists
+    if [[ ! -s "$faa_file" ]]; then
+        echo "[$sample] No .faa file found at $faa_file — skipping."
+        continue
+    fi
+
+    # Skip if already annotated (overview.tsv is the canonical dbCAN output)
     if [[ -s "$sample_out/overview.tsv" ]]; then
         echo "[$sample] Already annotated — skipping."
         continue
     fi
 
     mkdir -p "$sample_out"
-    echo "[$sample] Annotating CAZymes from $f"
+    echo "[$sample] Running dbCAN on $faa_file"
 
     run_dbcan CAZyme_annotation \
-        --input_raw_data "$f" \
+        --input_raw_data "$faa_file" \
         --mode protein \
         --output_dir "$sample_out" \
         --db_dir "$DB" \
@@ -512,16 +572,32 @@ done
 echo "Done."
 ```
 
+> 💡 **Why `--mode protein`?**
+> We're feeding dbCAN Bakta's already-predicted proteins (`<sample>.faa`), so no gene-prediction step is needed. This is faster than `--mode prok` and keeps the CAZyme calls consistent with Bakta's gene annotations elsewhere in the project.
+
+> ⚠️ **`<sample>.faa` vs `<sample>_hypotheticals.faa`**
+> The lookup `$INPUT_DIR/$sample/$sample.faa` deliberately points at the canonical `.faa` (all CDS proteins, including hypotheticals). `<sample>_hypotheticals.faa` is a *subset* — including it would inflate CAZyme counts. The loop anchor on `.fna` and the explicit `$sample.faa` lookup together guarantee one dbCAN run per genome, against the right file.
+
+> 📂 **What you get** (per genome, in `10_annotation_cazymes_ref/<sample>/` in class)
+> - `overview.tsv` — one row per protein with predicted CAZy family and substrate.
+> - Tool-specific outputs from HMMER, DIAMOND and dbCAN-sub.
+
 ---
 
+### 🔹 (Optional) Step 9 — Per-genome CAZyme summary (bodysite-aware)
 
-
-### 🔹 (Optional) Step 9 — Per-genome CAZyme summary
-
-Run after dbCAN is done. This is a small **interactive** script (no SLURM job needed) that prints four short tables you can paste into your report. It uses two columns of `overview.tsv`:
+Run after dbCAN is done. This is a small **interactive** script (no SLURM job needed) that prints six short tables you can paste into your report. It uses two columns of `overview.tsv`:
 
 - column 7 — the per-tool consensus / recommendation
 - column 8 — predicted substrate(s)
+
+> 🧬 **Bodysite grouping**
+> Our HQ MAGs come from **three bodysites** with three samples each:
+> - `gut_adult` — `ERR2641635`, `ERR2641677`, `ERR2641733`
+> - `gut_infant` — `SRR8692206`, `SRR8692207`, `SRR8692213`
+> - `vaginal` — `SRR059458`, `SRR059459`, `SRR513791`
+>
+> The script ships with a small `get_bodysite()` lookup that maps each accession to its bodysite. Each MAG name is expected to **contain its source accession** (e.g. `ERR2641635.bin.3`) — that's the substring used to assign the bodysite. In-class on the three reference genomes, no accession matches and the bodysite column simply shows `n/a`. Edit the `case` block if you add or rename samples.
 
 ```bash
 #!/bin/bash
@@ -533,6 +609,19 @@ set -euo pipefail
 # In class: summarise the reference-genome run.
 # After class: drop the _ref suffix to summarise your HQ-MAG dbCAN output.
 DBCAN_DIR="/maps/projects/course_1/scratch/<group_#>/<group-project-group-#>/10_annotation_cazymes_ref/"
+
+# ---- bodysite lookup ----
+# Maps each known sample accession to its bodysite.
+# Accession is matched as a substring of the MAG/genome name.
+get_bodysite() {
+    local mag="$1"
+    case "$mag" in
+        *ERR2641635*|*ERR2641677*|*ERR2641733*) echo "gut_adult"  ;;
+        *SRR8692206*|*SRR8692207*|*SRR8692213*) echo "gut_infant" ;;
+        *SRR059458*|*SRR059459*|*SRR513791*)    echo "vaginal"    ;;
+        *)                                       echo "n/a"        ;;
+    esac
+}
 
 echo "Checking inputs..."
 [[ -d "$DBCAN_DIR" ]] || { echo "❌ Missing directory: $DBCAN_DIR"; exit 1; }
@@ -546,44 +635,71 @@ echo "Summarising dbCAN results..."
 echo "Input: $DBCAN_DIR"
 echo "=========================================="
 
-# 1. GH family hits per genome
+# 1. MAGs per bodysite
 echo ""
-echo "=== GH hits ==="
+echo "=== MAGs per bodysite ==="
 for f in "${overviews[@]}"; do
     genome=$(basename "$(dirname "$f")")
+    get_bodysite "$genome"
+done | sort | uniq -c | sort -rn | awk '{printf "%s\t%s\n", $2, $1}'
+
+# 2. GH family hits per genome (with bodysite)
+echo ""
+echo "=== GH hits (bodysite | genome | count) ==="
+for f in "${overviews[@]}"; do
+    genome=$(basename "$(dirname "$f")")
+    bodysite=$(get_bodysite "$genome")
     gh=$(awk -F'\t' 'NR>1 {print $7}' "$f" | grep -oE 'GH[0-9]+' | wc -l)
-    printf "%s\t%s\n" "$genome" "$gh"
-done
+    printf "%s\t%s\t%s\n" "$bodysite" "$genome" "$gh"
+done | sort
 
-# 2. PL family hits per genome
+# 3. PL family hits per genome (with bodysite)
 echo ""
-echo "=== PL hits ==="
+echo "=== PL hits (bodysite | genome | count) ==="
 for f in "${overviews[@]}"; do
     genome=$(basename "$(dirname "$f")")
+    bodysite=$(get_bodysite "$genome")
     pl=$(awk -F'\t' 'NR>1 {print $7}' "$f" | grep -oE 'PL[0-9]+' | wc -l)
-    printf "%s\t%s\n" "$genome" "$pl"
-done
+    printf "%s\t%s\t%s\n" "$bodysite" "$genome" "$pl"
+done | sort
 
-# 3. Total recommendation counts per genome
+# 4. Total recommendation counts per genome (with bodysite)
 echo ""
-echo "=== Total recommendations ==="
+echo "=== Total recommendations (bodysite | genome | count) ==="
 for f in "${overviews[@]}"; do
     genome=$(basename "$(dirname "$f")")
+    bodysite=$(get_bodysite "$genome")
     total=$(awk -F'\t' 'NR>1 && $7!="-" {print $7}' "$f" | wc -l)
-    printf "%s\t%s\n" "$genome" "$total"
-done
+    printf "%s\t%s\t%s\n" "$bodysite" "$genome" "$total"
+done | sort
 
-# 4. Unique predicted substrates per genome
+# 5. Unique predicted substrates per genome (with bodysite)
 echo ""
-echo "=== Unique substrates ==="
+echo "=== Unique substrates (bodysite | genome | count) ==="
 for f in "${overviews[@]}"; do
     genome=$(basename "$(dirname "$f")")
+    bodysite=$(get_bodysite "$genome")
     subs=$(awk -F'\t' 'NR>1 && $8!="-" {print $8}' "$f" | tr ',' '\n' | sort -u | wc -l)
-    printf "%s\t%s\n" "$genome" "$subs"
+    printf "%s\t%s\t%s\n" "$bodysite" "$genome" "$subs"
+done | sort
+
+# 6. Aggregate totals per bodysite
+echo ""
+echo "=== Totals per bodysite (bodysite | n_MAGs | total_GH | total_PL) ==="
+declare -A N_MAGS GH_TOT PL_TOT
+for f in "${overviews[@]}"; do
+    genome=$(basename "$(dirname "$f")")
+    bodysite=$(get_bodysite "$genome")
+    gh=$(awk -F'\t' 'NR>1 {print $7}' "$f" | grep -oE 'GH[0-9]+' | wc -l)
+    pl=$(awk -F'\t' 'NR>1 {print $7}' "$f" | grep -oE 'PL[0-9]+' | wc -l)
+    N_MAGS[$bodysite]=$(( ${N_MAGS[$bodysite]:-0} + 1 ))
+    GH_TOT[$bodysite]=$(( ${GH_TOT[$bodysite]:-0} + gh ))
+    PL_TOT[$bodysite]=$(( ${PL_TOT[$bodysite]:-0} + pl ))
 done
+for site in "${!N_MAGS[@]}"; do
+    printf "%s\t%s\t%s\t%s\n" "$site" "${N_MAGS[$site]}" "${GH_TOT[$site]}" "${PL_TOT[$site]}"
+done | sort
 
 echo ""
 echo "Done."
 ```
-
-
