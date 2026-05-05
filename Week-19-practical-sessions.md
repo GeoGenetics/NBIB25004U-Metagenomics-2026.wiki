@@ -584,12 +584,74 @@ echo "Done."
 
 ---
 
-### 🔹 (Optional) Step 9 — Per-genome CAZyme summary (bodysite-aware)
+## 📊 4.1 CAZyme summaries
 
-Run after dbCAN is done. This is a small **interactive** script (no SLURM job needed) that prints six short tables you can paste into your report. It uses two columns of `overview.tsv`:
+Once dbCAN is done, three companion scripts turn the per-genome `overview.tsv` files into report-ready tables and figures. They live alongside `13_annotate_cazyme.sh` and reuse its outputs:
 
-- column 7 — the per-tool consensus / recommendation
-- column 8 — predicted substrate(s)
+| # | Script | Mode | Input | Output |
+| --- | --- | --- | --- | --- |
+| 1 | `13_2_cazyme_summary_ref.sh` | bash (login node) | `10_annotation_cazymes_ref/` (3 reference genomes, in class) | `cazyme_summary_ref.tsv` |
+| 2 | `13_3_cazyme_plots.py` | python | any dbCAN output dir | `01_cazyme_class_counts.png`, `02_substrate_categories.png`, CSVs |
+| 3 | `13_4_cazyme_summary_mags.sh` | sbatch | `10_annotation_cazymes/` (HQ MAGs, after class) + GTDB-Tk taxonomy | `cazyme_summary_mags.tsv` |
+
+> ⚠️ **Why awk-based counting?**
+> Both summary scripts use `count_family()` / `count_recommendations()` / `count_unique_substrates()` helpers built around `awk gsub`. The earlier `grep -oE 'GH[0-9]+' | wc -l` pattern aborts under `set -euo pipefail` when a genome has zero GH hits — `grep` returns exit 1, the pipe fails, the script dies mid-loop. `awk gsub` returns `0` cleanly when there are no matches, so the script always finishes.
+
+### 🔹 Step 1 — In-class summary (3 reference genomes)
+
+A small bash script that reads the 3 reference-genome dbCAN outputs, writes one combined TSV, and echoes it back to stdout for visibility.
+
+Run from a login node (no SLURM needed):
+
+```bash
+bash 13_2_cazyme_summary_ref.sh
+```
+Full script: [13_2_cazyme_summary_ref.sh](https://github.com/GeoGenetics/NBIB25004U-Metagenomics-2026/blob/main/week19_reference_scripts/13_2_cazyme_summary_ref.sh)
+
+> 📂 **Output**
+> Writes `cazyme_summary_ref.tsv` next to the dbCAN reference-genome outputs and prints it to stdout. The TSV has five sections, each with a `## …` header — easy to import into pandas with `pd.read_csv(..., sep='\t', comment='#')` or to copy into a spreadsheet.
+
+---
+
+### 🔹 Step 2 — Plot CAZyme summaries
+
+A Python script that reads any dbCAN output directory and produces:
+
+- `01_cazyme_class_counts.png` — stacked-bar of GH + PL domain counts per sample
+- `02_substrate_categories.png` — multi-panel figure: HMO GH families, plant substrates, glycogen / α-glucan families
+- accompanying CSVs for each panel
+
+Run on a login node (Python only — no SLURM needed):
+
+```bash
+module load anaconda3/5.3.1
+python scripts/13_3_cazyme_plots.py /maps/projects/course_1/scratch/<group_#>/<group-project-group-#>/10_annotation_cazymes_ref \
+    -ocazyme_plots_ref
+```
+Full script: [week19_reference_scripts](https://github.com/GeoGenetics/NBIB25004U-Metagenomics-2026/tree/main/week19_reference_scripts)
+> 🧬 **What the script counts**
+> - **CAZyme classes** (GH, PL) — counted from the *Recommend Results* column (column 7).
+> - **Family categories** — three curated lists baked into the script:
+>   - **HMO GH families:** `GH112`, `GH136` (human-milk oligosaccharides — relevant for the gut_infant set).
+>   - **Plant substrates:** `pectin`, `xylan`, `xyloglucan` — read from the *Substrate* column (column 8).
+>   - **α-glucan / glycogen families:** `GH13_20`, `GH13_30`, `GH13_31`, `GH31_1`, `GH65` — relevant for *Lactobacillus* metabolism.
+> Edit the `HMO_FAMILIES`, `PLANT_SUBSTRATES`, `ALPHA_GLUCAN_FAMILIES` lists at the top of the script if you want to track different families.
+
+---
+
+### 🔹 Step 3 — After-class summary (HQ MAGs, taxonomy-aware)
+
+This is the **sbatch** version. It does everything Step 1 does, plus joins each MAG's CAZyme counts with its **GTDB-Tk taxonomy** and groups MAGs by **bodysite**. Output table columns:
+
+| bodysite | genome | total | GH | PL | unique_substrates | taxonomy |
+
+Submit with:
+
+```bash
+sbatch 13_4_cazyme_summary_mags.sh
+```
+
+Full script: [13_4_cazyme_summary_mags.sh](https://github.com/GeoGenetics/NBIB25004U-Metagenomics-2026/blob/main/week19_reference_scripts/13_4_cazyme_summary_mags.sh)
 
 > 🧬 **Bodysite grouping**
 > Our HQ MAGs come from **three bodysites** with three samples each:
@@ -597,109 +659,123 @@ Run after dbCAN is done. This is a small **interactive** script (no SLURM job ne
 > - `gut_infant` — `SRR8692206`, `SRR8692207`, `SRR8692213`
 > - `vaginal` — `SRR059458`, `SRR059459`, `SRR513791`
 >
-> The script ships with a small `get_bodysite()` lookup that maps each accession to its bodysite. Each MAG name is expected to **contain its source accession** (e.g. `ERR2641635.bin.3`) — that's the substring used to assign the bodysite. In-class on the three reference genomes, no accession matches and the bodysite column simply shows `n/a`. Edit the `case` block if you add or rename samples.
+> The script ships with a small `get_bodysite()` lookup that maps each accession to its bodysite. Each MAG name is expected to **contain its source accession** (e.g. `ERR2641635_bin.3`) — that's the substring used to assign the bodysite. Edit the `case` block if you add or rename samples.
+> 🧬 **Taxonomy lookup**
+> Taxonomy is loaded from your own GTDB-Tk bac120 summary at `08_gtdbtk/gtdbtk.bac120.summary.tsv`. Match is by **exact MAG name** (column 1, `user_genome`). MAGs missing from the GTDB-Tk file get `taxonomy = n/a`.
+
+> 📂 **Output**
+> Writes `cazyme_summary_mags.tsv` next to your HQ-MAG dbCAN outputs. Eyeball it with `column -t -s $'\t' cazyme_summary_mags.tsv | less -S`, or open it in Excel / pandas. The SLURM `.out` log only carries status messages.
+
+---
+
+## 🔁 Re-running on your own HQ MAGs (after class)
+
+For Bakta, dbCAN and the summary script, the only thing you need to change is the path block at the top:
+
+| Script | In-class default | After-class change |
+| --- | --- | --- |
+| `12_annotate_bakta.sh` | `INPUT_DIR=…/data/ref_genomes` <br> `OUT_DIR=…/09_annotation_bakta_ref/` | `INPUT_DIR=…/07_1_hq_mags/` <br> `OUT_DIR=…/09_annotation_bakta/` |
+| `13_annotate_dbcan.sh` | `INPUT_DIR=…/09_annotation_bakta_ref/` <br> `OUT_DIR=…/10_annotation_cazymes_ref/` | `INPUT_DIR=…/09_annotation_bakta/` <br> `OUT_DIR=…/10_annotation_cazymes/` |
+| `13_2_cazyme_summary_ref.sh` | (in class only — reference genomes) | — |
+| `13_4_cazyme_summary_mags.sh` | — | (after class only — HQ MAGs, no path edits needed) |
+
+---
+
+
+## 📤 Submission: push to GitHub
+
+When the pipeline is done, push **the scripts you ran and the small summary tables** to your group's GitHub repository. We are **not** pushing raw Bakta / dbCAN output trees — they are large and reproducible from the scripts.
+
+> 📦 **Files to push**
+> - **All SLURM / bash / Python scripts** you used:
+>   - `10_1_filter_hq_mags.sh`
+>   - `11_taxa_gtdbtk.sh`
+>   - `12_annotate_bakta.sh`
+>   - `13_annotate_cazyme.sh`
+>   - `13_2_cazyme_summary_ref.sh`
+>   - `13_3_cazyme_plots.py`
+>   - `13_4_cazyme_summary_mags.sh`
+> - **GTDB-Tk taxonomy summary** (from `08_gtdbtk/`):
+>   - `gtdbtk.bac120.summary.tsv` (and `gtdbtk.ar53.summary.tsv` if you have archaea)
+> - **CAZyme summary for the three reference genomes** (in-class, from `10_annotation_cazymes_ref/`):
+>   - `cazyme_summary_ref.tsv`
+> - **CAZyme summary for your HQ MAGs** (after-class, from `10_annotation_cazymes/`):
+>   - `cazyme_summary_mags.tsv`
+
+> 🗂 **Suggested repo layout**
+> ```
+> <your-group-repo>/
+> ├── scripts/
+> │   ├── 10_1_filter_hq_mags.sh
+> │   ├── 11_taxa_gtdbtk.sh
+> │   ├── 12_annotate_bakta.sh
+> │   ├── 13_annotate_cazyme.sh
+> │   ├── 13_2_cazyme_summary_ref.sh
+> │   ├── 13_3_cazyme_plots.py
+> │   └── 13_4_cazyme_summary_mags.sh
+> └── results/
+>     ├── gtdbtk.bac120.summary.tsv
+>     ├── cazyme_summary_ref.tsv      # in-class, reference genomes
+>     └── cazyme_summary_mags.tsv     # after-class, HQ MAGs (with bodysite + taxonomy)
+> ```
+
+### 🔹 Step 1 — Clone your group's repo (once)
 
 ```bash
-#!/bin/bash
-# Quick summary of dbCAN CAZyme annotations across genomes.
-# Run interactively from a login node with: bash dbcan_summary.sh
-
-set -euo pipefail
-
-# In class: summarise the reference-genome run.
-# After class: drop the _ref suffix to summarise your HQ-MAG dbCAN output.
-DBCAN_DIR="/maps/projects/course_1/scratch/<group_#>/<group-project-group-#>/10_annotation_cazymes_ref/"
-
-# ---- bodysite lookup ----
-# Maps each known sample accession to its bodysite.
-# Accession is matched as a substring of the MAG/genome name.
-get_bodysite() {
-    local mag="$1"
-    case "$mag" in
-        *ERR2641635*|*ERR2641677*|*ERR2641733*) echo "gut_adult"  ;;
-        *SRR8692206*|*SRR8692207*|*SRR8692213*) echo "gut_infant" ;;
-        *SRR059458*|*SRR059459*|*SRR513791*)    echo "vaginal"    ;;
-        *)                                       echo "n/a"        ;;
-    esac
-}
-
-echo "Checking inputs..."
-[[ -d "$DBCAN_DIR" ]] || { echo "❌ Missing directory: $DBCAN_DIR"; exit 1; }
-shopt -s nullglob
-overviews=("$DBCAN_DIR"/*/overview.tsv)
-[[ "${#overviews[@]}" -gt 0 ]] || { echo "❌ No overview.tsv files found in $DBCAN_DIR"; exit 1; }
-echo "✅ Inputs look good (${#overviews[@]} genomes)"
-
-echo "=========================================="
-echo "Summarising dbCAN results..."
-echo "Input: $DBCAN_DIR"
-echo "=========================================="
-
-# 1. MAGs per bodysite
-echo ""
-echo "=== MAGs per bodysite ==="
-for f in "${overviews[@]}"; do
-    genome=$(basename "$(dirname "$f")")
-    get_bodysite "$genome"
-done | sort | uniq -c | sort -rn | awk '{printf "%s\t%s\n", $2, $1}'
-
-# 2. GH family hits per genome (with bodysite)
-echo ""
-echo "=== GH hits (bodysite | genome | count) ==="
-for f in "${overviews[@]}"; do
-    genome=$(basename "$(dirname "$f")")
-    bodysite=$(get_bodysite "$genome")
-    gh=$(awk -F'\t' 'NR>1 {print $7}' "$f" | grep -oE 'GH[0-9]+' | wc -l)
-    printf "%s\t%s\t%s\n" "$bodysite" "$genome" "$gh"
-done | sort
-
-# 3. PL family hits per genome (with bodysite)
-echo ""
-echo "=== PL hits (bodysite | genome | count) ==="
-for f in "${overviews[@]}"; do
-    genome=$(basename "$(dirname "$f")")
-    bodysite=$(get_bodysite "$genome")
-    pl=$(awk -F'\t' 'NR>1 {print $7}' "$f" | grep -oE 'PL[0-9]+' | wc -l)
-    printf "%s\t%s\t%s\n" "$bodysite" "$genome" "$pl"
-done | sort
-
-# 4. Total recommendation counts per genome (with bodysite)
-echo ""
-echo "=== Total recommendations (bodysite | genome | count) ==="
-for f in "${overviews[@]}"; do
-    genome=$(basename "$(dirname "$f")")
-    bodysite=$(get_bodysite "$genome")
-    total=$(awk -F'\t' 'NR>1 && $7!="-" {print $7}' "$f" | wc -l)
-    printf "%s\t%s\t%s\n" "$bodysite" "$genome" "$total"
-done | sort
-
-# 5. Unique predicted substrates per genome (with bodysite)
-echo ""
-echo "=== Unique substrates (bodysite | genome | count) ==="
-for f in "${overviews[@]}"; do
-    genome=$(basename "$(dirname "$f")")
-    bodysite=$(get_bodysite "$genome")
-    subs=$(awk -F'\t' 'NR>1 && $8!="-" {print $8}' "$f" | tr ',' '\n' | sort -u | wc -l)
-    printf "%s\t%s\t%s\n" "$bodysite" "$genome" "$subs"
-done | sort
-
-# 6. Aggregate totals per bodysite
-echo ""
-echo "=== Totals per bodysite (bodysite | n_MAGs | total_GH | total_PL) ==="
-declare -A N_MAGS GH_TOT PL_TOT
-for f in "${overviews[@]}"; do
-    genome=$(basename "$(dirname "$f")")
-    bodysite=$(get_bodysite "$genome")
-    gh=$(awk -F'\t' 'NR>1 {print $7}' "$f" | grep -oE 'GH[0-9]+' | wc -l)
-    pl=$(awk -F'\t' 'NR>1 {print $7}' "$f" | grep -oE 'PL[0-9]+' | wc -l)
-    N_MAGS[$bodysite]=$(( ${N_MAGS[$bodysite]:-0} + 1 ))
-    GH_TOT[$bodysite]=$(( ${GH_TOT[$bodysite]:-0} + gh ))
-    PL_TOT[$bodysite]=$(( ${PL_TOT[$bodysite]:-0} + pl ))
-done
-for site in "${!N_MAGS[@]}"; do
-    printf "%s\t%s\t%s\t%s\n" "$site" "${N_MAGS[$site]}" "${GH_TOT[$site]}" "${PL_TOT[$site]}"
-done | sort
-
-echo ""
-echo "Done."
+cd ~
+git clone git@github.com:<your-org>/<your-group-repo>.git
+cd <your-group-repo>
+mkdir -p scripts results
 ```
+
+---
+
+### 🔹 Step 2 — Copy the files in
+
+Replace `<group_#>` and `<group-project-group-#>` with your own values.
+
+```bash
+REPO=~/<your-group-repo>
+SCRATCH=/maps/projects/course_1/scratch/<group_#>/<group-project-group-#>
+
+# Scripts
+cp $SCRATCH/scripts/10_1_filter_hq_mags.sh        "$REPO/scripts/"
+cp $SCRATCH/scripts/11_taxa_gtdbtk.sh             "$REPO/scripts/"
+cp $SCRATCH/scripts/12_annotate_bakta.sh          "$REPO/scripts/"
+cp $SCRATCH/scripts/13_annotate_cazyme.sh         "$REPO/scripts/"
+cp $SCRATCH/scripts/13_2_cazyme_summary_ref.sh    "$REPO/scripts/"
+cp $SCRATCH/scripts/13_3_cazyme_plots.py          "$REPO/scripts/"
+cp $SCRATCH/scripts/13_4_cazyme_summary_mags.sh   "$REPO/scripts/"
+
+# GTDB-Tk taxonomy
+cp $SCRATCH/08_gtdbtk/gtdbtk.bac120.summary.tsv "$REPO/results/"
+
+# CAZyme summary — in class (3 reference genomes)
+cp $SCRATCH/10_annotation_cazymes_ref/cazyme_summary_ref.tsv  "$REPO/results/"
+
+# CAZyme summary — after class (HQ MAGs)
+cp $SCRATCH/10_annotation_cazymes/cazyme_summary_mags.tsv     "$REPO/results/"
+```
+
+---
+
+### 🔹 Step 3 — Commit and push
+
+```bash
+cd "$REPO"
+git add scripts/ results/
+git status                         # sanity-check what you're about to commit
+git commit -m "Week 20: annotation pipeline scripts + GTDB-Tk + CAZyme summaries"
+git push
+```
+
+> ⚠️ **Don't push raw outputs**
+> The `09_annotation_bakta*/` and `10_annotation_cazymes*/` folders contain hundreds of MB of HMMER / DIAMOND intermediate files. We only push the small `*.tsv` summaries. If you accidentally `git add` a big folder, run `git rm --cached -r <folder>` before committing.
+
+> 💡 **Add a one-line README in `results/`**
+> A short note saying which dataset each TSV came from saves a lot of confusion later. Example:
+> ```
+> gtdbtk.bac120.summary.tsv      — GTDB-Tk classification of our HQ MAGs (release 232)
+> cazyme_summary_ref.tsv         — dbCAN summary, in-class, 3 reference genomes
+> cazyme_summary_mags.tsv        — dbCAN summary, after-class, our HQ MAGs (with bodysite + taxonomy)
+> ```
