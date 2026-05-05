@@ -237,7 +237,7 @@ Run after GTDB-tk is done
 ```
 # Extracts column 2 from the GTDB-Tk summary file
 cut -f2 /maps/projects/course_1/scratch/<group#>/<group-project-group-#>/08_gtdbtk/gtdbtk.bac120.summary.tsv | grep -oP 's__[^;]*' | sort | uniq -c | sort -rn | head 
-cut -f2 /maps/projects/course_1/scratch/<group#>/<group-project-group-#>/08_gtdbtk/08_taxa_gtdbtk/gtdbtk.bac120.summary.tsv | grep -oP 's__[^;]*' | sort | uniq -c | sort -rn 
+cut -f2 /maps/projects/course_1/scratch/<group#>/<group-project-group-#>/08_gtdbtk/gtdbtk.bac120.summary.tsv | grep -oP 's__[^;]*' | sort | uniq -c | sort -rn 
 ```
 
 | Command | Description |
@@ -438,7 +438,7 @@ grep -iE "Name=.*beta-lactamase|gene=bla;" 09_annotation_bakta_ref/*/*.gff3 \
 ### 🔹 Step 5 — Plot Antimicrobial Resistance (AMR) gene counts
 ```bash
 module load anaconda3/5.3.1
-python scripts/12_1_bakta_AMR.py \ /maps/projects/course_1/scratch/<group#>/<group-project-group-#>/09_annotation_bakta_ref \ -o /maps/projects/course_1/scratch/<group#>/<group-project-group-#>/amr_plots
+python scripts/12_1_bakta_AMR.py /maps/projects/course_1/scratch/<group#>/<group-project-group-#>/09_annotation_bakta_ref -o /maps/projects/course_1/scratch/<group#>/<group-project-group-#>/amr_plots
 ```
 Full script: [12_1_bakta_AMR.py](https://github.com/GeoGenetics/NBIB25004U-Metagenomics-2026/blob/main/week19_reference_scripts/12_2_bakta_AMR.py)
 
@@ -630,7 +630,7 @@ Run on a login node (Python only — no SLURM needed):
 
 ```bash
 module load anaconda3/5.3.1
-python scripts/13_3_cazyme_plots.py /maps/projects/course_1/scratch/<group_#>/<group-project-group-#>/10_annotation_cazymes_ref \
+python scripts/13_3_cazyme_plots.py /maps/projects/course_1/scratch/<group_#>/<group-project-group-#>/10_annotation_cazymes_ref 
     -ocazyme_plots_ref
 ```
 Full script: [week19_reference_scripts](https://github.com/GeoGenetics/NBIB25004U-Metagenomics-2026/tree/main/week19_reference_scripts)
