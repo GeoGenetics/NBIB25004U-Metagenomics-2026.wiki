@@ -428,14 +428,19 @@ grep -iE "Name=.*beta-lactamase|gene=bla;" 09_annotation_bakta_ref/*/*.gff3 \
     | grep -v -iE "domain|inhibitor|pepsy" \
     | cut -d: -f1 | sort | uniq -c
 ```
- 
+
 > 💡 **What each piece does**
 > - `grep -iE "Name=.*beta-lactamase|gene=bla;"` — case-insensitive **extended regex** that matches either a `Name=` attribute containing `beta-lactamase` *or* a `gene=bla;` symbol.
 > - `grep -v -iE "domain|inhibitor|pepsy"` — `-v` **excludes** noise hits: standalone β-lactamase domains in unrelated proteins, β-lactamase **inhibitor** proteins, and PepSY-domain proteins (which sometimes carry the same Pfam clan annotation but aren't true β-lactamases).
 > - `cut -d: -f1` — when grep searches multiple files it prefixes each match with `path:line`; `cut -d: -f1` keeps only the file path.
 > - `sort | uniq -c` — counts how many surviving hits came from each genome.
- 
-
+  
+### 🔹 Step 5 — Plot Antimicrobial Resistance (AMR) gene counts
+```bash
+module load anaconda3/5.3.1
+python scripts/12_1_bakta_AMR.py \ /maps/projects/course_1/scratch/<group#>/<group-project-group-#>/09_annotation_bakta_ref \ -o /maps/projects/course_1/scratch/<group#>/<group-project-group-#>/amr_plots
+```
+Full script: [12_1_bakta_AMR.py](https://github.com/GeoGenetics/NBIB25004U-Metagenomics-2026/blob/main/week19_reference_scripts/12_2_bakta_AMR.py)
 
 ---
 ## 🍬 4. CAZyme Annotation with dbCAN
