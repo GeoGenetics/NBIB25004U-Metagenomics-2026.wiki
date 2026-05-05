@@ -1110,6 +1110,7 @@ head ./06_quality_checkm2/quality_report.tsv
 ---
 
 ## Step 10 — Filter to high and medium quality MAGs
+### ! Follow week 19 instruction from here
 
 We use a simple scoring rule to decide which bins are worth carrying forward:
 
