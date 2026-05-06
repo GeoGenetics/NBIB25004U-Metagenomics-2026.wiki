@@ -836,8 +836,8 @@ sample1="Lactobacillus_crispatus"
 ### 🔹 Step 4 — Define input/output paths
  
 ```bash
-INPUT1="/maps/projects/course_1/people/kpf734/09_annotation_bakta_ref/${sample1}/${sample1}.gbff"
-OUTDIR1="/maps/projects/course_1/people/kpf734/11_annotation_BGC_ref/${sample1}"
+INPUT1="/maps/projects/course_1/scratch/<group#>/<group-project-group-#>/09_annotation_bakta_ref/${sample1}/${sample1}.gbff"
+OUTDIR1="/maps/projects/course_1/scratch/<group#>/<group-project-group-#>/11_annotation_BGC_ref/${sample1}"
 ```
  
 > 💡 **`${sample1}` substitution** Bash replaces `${sample1}` with `Lactobacillus_crispatus` everywhere it appears. So `INPUT1` resolves to `…/09_annotation_bakta_ref/Lactobacillus_crispatus/Lactobacillus_crispatus.gbff` — Bakta's per-genome GenBank file from step 3. `OUTDIR1` is the matching antiSMASH output folder.
@@ -906,8 +906,8 @@ The same six lines (`sample`, `INPUT`, `OUTDIR`, `mkdir`, status echo, `antismas
 ##########################
 
 sample2="Bifidobacterium_infantis"
-INPUT2="/maps/projects/course_1/people/kpf734/09_annotation_bakta_ref/${sample2}/${sample2}.gbff"
-OUTDIR2="/maps/projects/course_1/people/kpf734/11_annotation_BGC_ref/${sample2}"
+INPUT2="/maps/projects/course_1/scratch/<group#>/<group-project-group-#>/09_annotation_bakta_ref/${sample2}/${sample2}.gbff"
+OUTDIR2="/maps/projects/course_1/scratch/<group#>/<group-project-group-#>/11_annotation_BGC_ref/${sample2}"
 mkdir -p "${OUTDIR2}"
 echo "Starting antiSMASH annotation for ${sample2}"
 
@@ -923,8 +923,8 @@ echo =========================================================================
 ##########################
 
 sample3="Bacteroides_thetaiotaomicron"
-INPUT3="/maps/projects/course_1/people/kpf734/09_annotation_bakta_ref/${sample3}/${sample3}.gbff"
-OUTDIR3="/maps/projects/course_1/people/kpf734/11_annotation_BGC_ref/${sample3}"
+INPUT3="/maps/projects/course_1/scratch/<group#>/<group-project-group-#>/09_annotation_bakta_ref/${sample3}/${sample3}.gbff"
+OUTDIR3="/maps/projects/course_1/scratch/<group#>/<group-project-group-#>/11_annotation_BGC_ref/${sample3}"
 mkdir -p "${OUTDIR3}"
 echo "Starting antiSMASH annotation for ${sample3}"
 
@@ -944,8 +944,8 @@ The script as written is **deliberately verbose** — three near-identical block
  
 ```bash
 for sample in Lactobacillus_crispatus Bifidobacterium_infantis Bacteroides_thetaiotaomicron; do
-    INPUT="/maps/projects/course_1/people/kpf734/09_annotation_bakta_ref/${sample}/${sample}.gbff"
-    OUTDIR="/maps/projects/course_1/people/kpf734/11_annotation_BGC_ref/${sample}"
+    INPUT="/maps/projects/course_/scratch/<group#>/<group-project-group-#>/09_annotation_bakta_ref/${sample}/${sample}.gbff"
+    OUTDIR="/maps/projects/course_1/scratch/<group#>/<group-project-group-#>/11_annotation_BGC_ref/${sample}"
     mkdir -p "${OUTDIR}"
     echo "Starting antiSMASH annotation for ${sample}"
     antismash --genefinding-tool none --cpus 8 --cb-knownclusters \
