@@ -434,7 +434,9 @@ grep -iE "Name=.*beta-lactamase|gene=bla;" 09_annotation_bakta_ref/*/*.gff3 \
 > - `grep -v -iE "domain|inhibitor|pepsy"` — `-v` **excludes** noise hits: standalone β-lactamase domains in unrelated proteins, β-lactamase **inhibitor** proteins, and PepSY-domain proteins (which sometimes carry the same Pfam clan annotation but aren't true β-lactamases).
 > - `cut -d: -f1` — when grep searches multiple files it prefixes each match with `path:line`; `cut -d: -f1` keeps only the file path.
 > - `sort | uniq -c` — counts how many surviving hits came from each genome.
-  
+
+---
+
 ### 🔹 Step 5 — Plot Antimicrobial Resistance (AMR) gene counts
 ```bash
 module load anaconda3/5.3.1
@@ -784,3 +786,182 @@ git push
 > cazyme_summary_ref.tsv         — dbCAN summary, in-class, 3 reference genomes
 > cazyme_summary_mags.tsv        — dbCAN summary, after-class, our HQ MAGs (with bodysite + taxonomy)
 > ```
+
+---
+## 🧪 5. BGC Annotation with antiSMASH
+ 
+**antiSMASH** (the antibiotics & Secondary Metabolite Analysis SHell) scans annotated genomes for **biosynthetic gene clusters (BGCs)** — contiguous stretches of DNA that code for the production of secondary metabolites such as antibiotics, siderophores, ribosomally-synthesised peptides (RiPPs), terpenes and bacteriocins. BGCs are the chemistry our gut and vaginal microbes use to compete, communicate and shape their host environment, so finding them in our reference genomes is a natural follow-up to Bakta and dbCAN.
+ 
+We feed antiSMASH the per-genome `.gbff` produced by Bakta in step 3 with `--genefinding-tool none`, so antiSMASH inherits Bakta's gene calls instead of running Prodigal again. This keeps every gene ID consistent across the whole annotation pipeline.
+ 
+> 🧬 **Input during class** The default `INPUT_DIR` points at the in-class Bakta output (`09_annotation_bakta_ref/`). After the class, drop the `_ref` suffix on both paths to run on your HQ MAGs.
+ 
+---
+
+### 🔹 Step 1 — SLURM header + safety settings
+ 
+```bash
+#!/bin/bash
+#SBATCH --job-name=antiSMASH
+#SBATCH --output=/maps/projects/course_1/scratch/<group_#>/logs/antiSMASH_%j.out
+#SBATCH --error=/maps/projects/course_1/scratch/<group_#>/logs/antiSMASH_%j.err
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=50G
+#SBATCH --time=10:00:00
+```
+---
+
+### 🔹 Step 2 — Load the antiSMASH environment
+ 
+```bash
+module purge
+module load antismash/8.0.1
+```
+
+---
+
+### 🔹 Step 3 — Pick the sample (per-genome variable)
+ 
+```bash
+##########################
+###### first genome ######
+##########################
+sample1="Lactobacillus_crispatus"
+```
+ 
+> 💡 **What this variable does** `sample1` is just the genome's basename — the same string Bakta used for the per-genome folder and the `.gbff` filename. We define it once and reuse it on the next two lines, which means a typo only ever needs to be fixed in one place.
+
+---
+
+### 🔹 Step 4 — Define input/output paths
+ 
+```bash
+INPUT1="/maps/projects/course_1/people/kpf734/09_annotation_bakta_ref/${sample1}/${sample1}.gbff"
+OUTDIR1="/maps/projects/course_1/people/kpf734/11_annotation_BGC_ref/${sample1}"
+```
+ 
+> 💡 **`${sample1}` substitution** Bash replaces `${sample1}` with `Lactobacillus_crispatus` everywhere it appears. So `INPUT1` resolves to `…/09_annotation_bakta_ref/Lactobacillus_crispatus/Lactobacillus_crispatus.gbff` — Bakta's per-genome GenBank file from step 3. `OUTDIR1` is the matching antiSMASH output folder.
+
+---
+
+### 🔹 Step 5 — Create the output directory
+ 
+```bash
+mkdir -p "${OUTDIR1}"
+```
+ 
+> 💡 **Why `-p`?** It creates parent folders as needed and stays silent if the directory already exists, so re-running the script doesn't error out on a "directory exists" message.
+ 
+---
+
+### 🔹 Step 6 — Print a status line
+ 
+```bash
+echo "Starting antiSMASH annotation for ${sample1}"
+```
+ 
+> 💡 **Why echo?** SLURM logs are long. A clear "Starting …" / "Done …" pair around each genome makes it trivial to skim the `.out` file later and see exactly where each genome started and finished.
+
+---
+
+### 🔹 Step 7 — Run antiSMASH
+ 
+```bash
+antismash --genefinding-tool none --cpus 8 --cb-knownclusters --cb-subclusters --asf --rre --tfbs --output-dir "${OUTDIR1}" "${INPUT1}"
+```
+ 
+| Flag | What it does |
+| --- | --- |
+| `--genefinding-tool none` | Trust Bakta's gene calls; don't re-run Prodigal. |
+| `--cpus 8` | Match the SLURM CPU request. |
+| `--cb-knownclusters` | Compare detected BGCs to the **MIBiG** database of characterised clusters. |
+| `--cb-subclusters` | Add subcluster (precursor / tailoring module) comparisons. |
+| `--asf` | Run the **active-site finder** for catalytic-domain predictions. |
+| `--rre` | Detect **RiPP recognition elements** — relevant for peptide BGCs in lactobacilli. |
+| `--tfbs` | Predict transcription-factor binding sites near each cluster. |
+| `--output-dir` | Where antiSMASH writes its results. |
+| Final positional | The Bakta `.gbff` to scan. |
+
+---
+
+### 🔹 Step 8 — Print a "done" banner
+ 
+```bash
+echo =========================================================================
+echo "antiSMASH annotation completed for ${sample1}. Output in ${OUTDIR1}"
+echo =========================================================================
+```
+ 
+> 💡 **Why the banner lines?** They are visual anchors in the log — a quick `grep ====` on the `.out` file gives you a one-line-per-genome summary of the run.
+
+---
+
+### 🔹 Step 9 — Repeat the block for each genome
+ 
+The same six lines (`sample`, `INPUT`, `OUTDIR`, `mkdir`, status echo, `antismash`, done banner) are repeated for `sample2="Bifidobacterium_infantis"` and `sample3="Bacteroides_thetaiotaomicron"`. Only the suffix (`1`, `2`, `3`) changes — everything else is identical.
+ 
+```bash
+##########################
+###### second genome #####
+##########################
+
+sample2="Bifidobacterium_infantis"
+INPUT2="/maps/projects/course_1/people/kpf734/09_annotation_bakta_ref/${sample2}/${sample2}.gbff"
+OUTDIR2="/maps/projects/course_1/people/kpf734/11_annotation_BGC_ref/${sample2}"
+mkdir -p "${OUTDIR2}"
+echo "Starting antiSMASH annotation for ${sample2}"
+
+antismash --genefinding-tool none --cpus 8 --cb-knownclusters --cb-subclusters --asf --rre --tfbs --output-dir "${OUTDIR2}" "${INPUT2}"
+
+echo =========================================================================
+echo "antiSMASH annotation completed for ${sample2}. Output in ${OUTDIR2}"
+echo =========================================================================
+
+
+##########################
+###### third genome ######
+##########################
+
+sample3="Bacteroides_thetaiotaomicron"
+INPUT3="/maps/projects/course_1/people/kpf734/09_annotation_bakta_ref/${sample3}/${sample3}.gbff"
+OUTDIR3="/maps/projects/course_1/people/kpf734/11_annotation_BGC_ref/${sample3}"
+mkdir -p "${OUTDIR3}"
+echo "Starting antiSMASH annotation for ${sample3}"
+
+antismash --genefinding-tool none --cpus 8 --cb-knownclusters --cb-subclusters --asf --rre --tfbs --output-dir "${OUTDIR3}" "${INPUT3}"
+
+echo =========================================================================
+echo "antiSMASH annotation completed for ${sample3}. Output in ${OUTDIR3}"
+echo =========================================================================
+```
+ 
+> 💡 **Why suffix the variable names?** Bash variables are global to the script. If we re-used `sample`, `INPUT` and `OUTDIR` for every block, the third block would simply overwrite the values from the first two — fine here (each `antismash` call runs immediately) but easy to break later if anyone reorders or parallelises the blocks. The numeric suffix keeps each genome's variables distinct and makes the log easy to read.
+
+---
+### ⚖️ Explicit blocks vs a `for` loop
+ 
+The script as written is **deliberately verbose** — three near-identical blocks, one per genome. The same job could be expressed in ~10 lines with a `for` loop:
+ 
+```bash
+for sample in Lactobacillus_crispatus Bifidobacterium_infantis Bacteroides_thetaiotaomicron; do
+    INPUT="/maps/projects/course_1/people/kpf734/09_annotation_bakta_ref/${sample}/${sample}.gbff"
+    OUTDIR="/maps/projects/course_1/people/kpf734/11_annotation_BGC_ref/${sample}"
+    mkdir -p "${OUTDIR}"
+    echo "Starting antiSMASH annotation for ${sample}"
+    antismash --genefinding-tool none --cpus 8 --cb-knownclusters \
+              --cb-subclusters --asf --rre --tfbs \
+              --output-dir "${OUTDIR}" "${INPUT}"
+    echo "Done with ${sample}"
+done
+```
+ 
+Both forms produce the **same outputs**. The trade-off is teaching clarity vs maintainability:
+ 
+| Aspect | Three explicit blocks (current) | Single `for` loop |
+| --- | --- | --- |
+| **Readability for beginners** | ✅ Each genome is a self-contained block — easy to read top to bottom. | ⚠️ Requires understanding loops, variable expansion inside a loop, and that `${sample}` changes value each iteration. |
+| **Editing one genome** | ✅ Just edit that block — other genomes untouched. | ⚠️ Edit happens via the genome list; harder to change *only* one genome's flags. |
+| **Adding a fourth genome** | ⚠️ Copy a block (~7 lines) and bump the suffix. | ✅ Add one word to the genome list. |
+| **Risk of typos** | ⚠️ Three near-duplicate blocks → easy to fix one and forget another. | ✅ One source of truth for the antiSMASH command. |
+| **Running a subset interactively** | ✅ Just run the lines for `sample1`. | ⚠️ Have to comment out items in the loop list or restructure. |
+| **Parallelism (later)** | ⚠️ Sequential by construction. | ✅ Trivial to convert into a SLURM job array. |
