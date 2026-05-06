@@ -964,4 +964,33 @@ Both forms produce the **same outputs**. The trade-off is teaching clarity vs ma
 | **Adding a fourth genome** | ⚠️ Copy a block (~7 lines) and bump the suffix. | ✅ Add one word to the genome list. |
 | **Risk of typos** | ⚠️ Three near-duplicate blocks → easy to fix one and forget another. | ✅ One source of truth for the antiSMASH command. |
 | **Running a subset interactively** | ✅ Just run the lines for `sample1`. | ⚠️ Have to comment out items in the loop list or restructure. |
-| **Parallelism (later)** | ⚠️ Sequential by construction. | ✅ Trivial to convert into a SLURM job array. |
+| **Parallelism (later)** | ⚠️ Sequential by construction. | ✅ Trivial to convert into a SLURM job array. |📥 Copy the results down to inspect them
+The antiSMASH report is an interactive HTML page (index.html) plus a tree of supporting JS, CSS, SVG and JSON files. It only renders properly when the whole folder is together — opening index.html over ssh -X won't work. Pull the folder to your laptop with rsync and open it locally.
+
+---
+
+### 📥 Copy the results down to inspect them
+ 
+The antiSMASH report is an interactive HTML page (`index.html`) plus a tree of supporting JS, CSS, SVG and JSON files. It only renders properly when the whole folder is together. Pull the folder to your laptop with **rsync** and open it locally.
+ 
+> 🧬 **Run this from your laptop**, not from the cluster. Open a terminal on your own machine and run:
+ 
+```bash
+# Pick a local destination on your laptop
+LOCAL_DIR=~/antismash_results
+mkdir -p "$LOCAL_DIR"
+ 
+# Copy everything (3 reference genomes — in class)
+rsync -avh --progress \
+    <user>@mjolnirgate01fl.unicph.domain:/maps/projects/course_1/<group#>/<group-project-group-#>/11_annotation_BGC_ref/ \
+    "$LOCAL_DIR/"
+```
+ 
+Replace `<user>` with your KU username. After it finishes, open the report in your browser:
+ 
+> 💡 **What each rsync flag does**
+> - `-a` — archive mode: recursive, preserves permissions, symlinks and timestamps.
+> - `-v` — verbose: lists files as they're transferred.
+> - `-h` — human-readable file sizes (KB / MB / GB).
+> - `--progress` — shows a progress bar per file; handy because the `clusterblast/` folders can be a few hundred MB.
+ 
