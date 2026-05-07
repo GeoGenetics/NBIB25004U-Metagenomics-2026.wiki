@@ -793,8 +793,7 @@ git push
 **antiSMASH** (the antibiotics & Secondary Metabolite Analysis SHell) scans annotated genomes for **biosynthetic gene clusters (BGCs)** — contiguous stretches of DNA that code for the production of secondary metabolites such as antibiotics, siderophores, ribosomally-synthesised peptides (RiPPs), terpenes and bacteriocins. BGCs are the chemistry our gut and vaginal microbes use to compete, communicate and shape their host environment, so finding them in our reference genomes is a natural follow-up to Bakta and dbCAN.
  
 We feed antiSMASH the per-genome `.gbff` produced by Bakta in step 3 with `--genefinding-tool none`, so antiSMASH inherits Bakta's gene calls instead of running Prodigal again. This keeps every gene ID consistent across the whole annotation pipeline.
- 
-> 🧬 **Input during class** The default `INPUT_DIR` points at the in-class Bakta output (`09_annotation_bakta_ref/`). After the class, drop the `_ref` suffix on both paths to run on your HQ MAGs.
+
  
 ---
 
@@ -859,8 +858,6 @@ mkdir -p "${OUTDIR1}"
 ```bash
 echo "Starting antiSMASH annotation for ${sample1}"
 ```
- 
-> 💡 **Why echo?** SLURM logs are long. A clear "Starting …" / "Done …" pair around each genome makes it trivial to skim the `.out` file later and see exactly where each genome started and finished.
 
 ---
 
@@ -891,8 +888,6 @@ echo =========================================================================
 echo "antiSMASH annotation completed for ${sample1}. Output in ${OUTDIR1}"
 echo =========================================================================
 ```
- 
-> 💡 **Why the banner lines?** They are visual anchors in the log — a quick `grep ====` on the `.out` file gives you a one-line-per-genome summary of the run.
 
 ---
 
@@ -936,6 +931,8 @@ echo =========================================================================
 ```
  
 > 💡 **Why suffix the variable names?** Bash variables are global to the script. If we re-used `sample`, `INPUT` and `OUTDIR` for every block, the third block would simply overwrite the values from the first two — fine here (each `antismash` call runs immediately) but easy to break later if anyone reorders or parallelises the blocks. The numeric suffix keeps each genome's variables distinct and makes the log easy to read.
+
+Link to the reference script [14_annotate_antiSMASH](https://github.com/GeoGenetics/NBIB25004U-Metagenomics-2026/tree/main/week19_reference_scripts)
 
 ---
 ### ⚖️ Explicit blocks vs a `for` loop
