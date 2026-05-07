@@ -994,3 +994,7 @@ Replace `<user>` with your KU username. After it finishes, open the report in yo
 > - `-h` — human-readable file sizes (KB / MB / GB).
 > - `--progress` — shows a progress bar per file; handy because the `clusterblast/` folders can be a few hundred MB.
  
+
+## 📤 Submission: push to GitHub
+- `14_annotate_antiSMASH.sh`
+-  index.html files of each ref genomes
