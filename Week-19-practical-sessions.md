@@ -804,6 +804,9 @@ We feed antiSMASH the per-genome `.gbff` produced by Bakta in step 3 with `--gen
 #SBATCH --job-name=antiSMASH
 #SBATCH --output=/maps/projects/course_1/scratch/<group_#>/logs/antiSMASH_%j.out
 #SBATCH --error=/maps/projects/course_1/scratch/<group_#>/logs/antiSMASH_%j.err
+#SBATCH --nodelist=mjolnircomp16f
+#SBATCH --reservation=course_1
+#SBATCH --account=teaching
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=50G
 #SBATCH --time=10:00:00
