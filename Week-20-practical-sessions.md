@@ -417,7 +417,7 @@ Questions to consider:
 * Are the differences between groups stronger or weaker than for Shannon diversity?
 
 
-### 🔹 Step 1: Statistical testing
+### 🔹 Step 2: Statistical testing
 
 The built-in plot_richness() function is very useful for quick exploratory visualisations, but in many analyses we also want to perform formal statistical testing to evaluate whether diversity differs significantly between groups of samples.
 
