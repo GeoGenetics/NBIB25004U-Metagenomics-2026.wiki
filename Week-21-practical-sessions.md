@@ -17,13 +17,30 @@ The workflow has eight conceptual phases:
 
 ---
 
-## 🚀 Launch the Prepared Binder Environment
+## 🚀 Launch the Analysis Environment
 
 [![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/GeoGenetics/NBIB25004U-Metagenomics-2026/r-studio?urlpath=rstudio)
 
-This practical is designed to run in the prepared **Binder RStudio environment** for the course. Binder opens the repository in a browser-based RStudio session with the required R packages and input data already available.
+You can run this practical in either a local RStudio installation or in the prepared **Binder RStudio environment** for the course.
 
-### 🔹 Step 1 — Start Binder
+| Option | What you need | When to use it |
+| --- | --- | --- |
+| **Local RStudio** | Clone this repository and install all required R dependencies | Best if you want a persistent local copy and already have R/RStudio configured |
+| **Binder RStudio** | No local setup; click the Binder badge above | Best for the practical session because all dependencies, data, and code are already available |
+
+---
+
+### 🔹 Step 1 — Choose where to run the practical
+
+**Option A: Run locally in RStudio**
+
+Clone the repository to your computer, open the project folder in RStudio, and make sure all packages used by the practical are installed. The required packages are listed in the setup chunk of:
+
+```text
+week21_differential_abundance/differential_abundance.Rmd
+```
+
+**Option B: Run in Binder**
 
 Click the **launch binder** badge above. The first launch can take **5-10 minutes** while the environment builds; later launches are usually faster if Binder has cached the image.
 
@@ -37,7 +54,12 @@ When RStudio opens in the browser, use the **Files** pane to open:
 week21_differential_abundance/differential_abundance.Rmd
 ```
 
-Run the document chunk by chunk, or click **Knit** to render the full practical after you have worked through the analysis.
+You can run the analysis in either of two ways:
+
+- copy-paste code chunks from the Rmd into the R console,
+- or use the Rmd directly and run chunks inside the document with the green chunk-run buttons.
+
+After working through the analysis, you can click **Knit** to render the full practical report.
 
 ---
 
@@ -109,6 +131,55 @@ library(lmerTest)
 library(broom.mixed)
 library(microbiome)
 ```
+
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Load phyloseq data structures and microbiome-specific helper functions.
+library(phyloseq)
+
+# Load ecological analysis tools used for ordination and community statistics.
+library(vegan)
+
+# Load core data-wrangling verbs such as filter(), mutate(), and summarise().
+library(dplyr)
+
+# Load tidy data-frame helpers, including row-name and tibble conversion tools.
+library(tibble)
+
+# Load functional programming helpers used for repeated model fitting and mapping.
+library(purrr)
+
+# Load string manipulation helpers for cleaning and matching taxonomic labels.
+library(stringr)
+
+# Load the main plotting system used throughout the practical.
+library(ggplot2)
+
+# Load plot-composition tools for combining multiple ggplot panels.
+library(patchwork)
+
+# Load the broader tidyverse toolkit used for wrangling, plotting, and importing data.
+library(tidyverse)
+
+# Load extra ggplot scale and facet tools used to customise figures.
+library(ggh4x)
+
+# Load mixed-effect model fitting functions.
+library(lme4)
+
+# Load p-values and test summaries for mixed-effect models.
+library(lmerTest)
+
+# Load tidy summaries for mixed-model outputs.
+library(broom.mixed)
+
+# Load microbiome-specific transformations and utility functions.
+library(microbiome)
+```
+
+</details>
 
 The most important packages for this practical are `phyloseq`, `tidyverse`, `vegan`, `ggh4x`, and the model-summary tools used through `broom::tidy()`.
 
