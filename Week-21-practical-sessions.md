@@ -6,14 +6,14 @@ In this practical you will analyse differential abundance patterns in microbiome
 
 The workflow has eight conceptual phases:
 
-1. **Load and inspect the phyloseq object**
-2. **Understand read counts and choose an appropriate normalisation**
-3. **Visualise community composition and individual taxa**
-4. **Diagnose the statistical properties of microbiome abundance data**
-5. **Test age-associated taxa with a Wilcoxon rank-sum test**
-6. **Fit linear models with and without health-status adjustment**
-7. **Control false discoveries and account for compositionality**
-8. **Use constrained ordination to identify community-level drivers**
+1. **[Load and inspect the phyloseq object](#-1-load-and-inspect-the-data)**
+2. **[Understand read counts and choose an appropriate normalisation](#-2-visualise-community-composition)**
+3. **[Visualise community composition](#-2-visualise-community-composition) and [individual taxa](#-3-explore-individual-taxa)**
+4. **[Diagnose the statistical properties of microbiome abundance data](#-4-diagnose-the-data-before-testing)**
+5. **[Test age-associated taxa with a Wilcoxon rank-sum test](#-5-wilcoxon-rank-sum-test)**
+6. **[Fit linear models](#-6-age-difference-using-log-transformed-linear-models) with and [without health-status adjustment](#-7-adjust-the-linear-model-for-health-status)**
+7. **[Control false discoveries](#-8-control-false-discoveries-with-fdr) and [account for compositionality](#-9-compositional-analysis-with-clr-transformation)**
+8. **[Use constrained ordination to identify community-level drivers](#-11-constrained-ordination-with-rda)**
 
 ---
 
@@ -191,6 +191,26 @@ The most important packages for this practical are `phyloseq`, `tidyverse`, `veg
 
 ```r
 ps <- readRDS("data/phyloseq_augmented.rds")
+
+sample_metadata <- sample_data(ps) %>%
+  as("data.frame") %>%
+  rownames_to_column("sample_id") %>%
+  mutate(
+    body_site_original = as.character(body_site),
+    body_site = if_else(str_detect(body_site_original, "^gut_"), "gut", body_site_original),
+    age = case_when(
+      str_detect(body_site_original, "infant") ~ "infant",
+      str_detect(body_site_original, "adult") ~ "adult",
+      TRUE ~ NA_character_
+    ),
+    status = if_else(as.logical(simulated), "sick", "healthy"),
+    age = factor(age, levels = c("infant", "adult")),
+    status = factor(status, levels = c("healthy", "sick"))
+  ) %>%
+  column_to_rownames("sample_id")
+
+sample_data(ps) <- sample_data(sample_metadata)
+
 ps
 sample_data(ps)
 rank_names(ps)
@@ -203,6 +223,32 @@ sample_variables(ps)
 ```r
 # Read the saved phyloseq object from the course data directory.
 ps <- readRDS("data/phyloseq_augmented.rds")
+
+# Convert the compact teaching metadata into the variables used below.
+sample_metadata <- sample_data(ps) %>%
+  as("data.frame") %>%
+  rownames_to_column("sample_id") %>%
+  mutate(
+    # Preserve the original body-site labels from the input object.
+    body_site_original = as.character(body_site),
+    # Collapse gut_adult and gut_infant into the common body_site value gut.
+    body_site = if_else(str_detect(body_site_original, "^gut_"), "gut", body_site_original),
+    # Derive the age comparison used in the gut differential-abundance tests.
+    age = case_when(
+      str_detect(body_site_original, "infant") ~ "infant",
+      str_detect(body_site_original, "adult") ~ "adult",
+      TRUE ~ NA_character_
+    ),
+    # Derive the teaching health-status variable used for covariate adjustment.
+    status = if_else(as.logical(simulated), "sick", "healthy"),
+    # Set reference levels used by the model formulas later in the practical.
+    age = factor(age, levels = c("infant", "adult")),
+    status = factor(status, levels = c("healthy", "sick"))
+  ) %>%
+  column_to_rownames("sample_id")
+
+# Replace the original sample metadata with the augmented table.
+sample_data(ps) <- sample_data(sample_metadata)
 
 # Print a compact summary of the phyloseq object, including sample and taxon counts.
 ps
@@ -230,9 +276,12 @@ The key metadata variables for this practical are:
 
 | Variable | Role in the practical |
 | --- | --- |
+| `body_site_original` | Original input label, such as `gut_adult`, `gut_infant`, or `vaginal` |
 | `body_site` | Used to compare broad community composition and then focus on gut samples |
 | `age` | Main variable of interest: adult vs infant |
 | `status` | Potential confounder: healthy vs sick |
+
+The input object stores the teaching groups compactly. The practical therefore derives `age` from the original gut labels, collapses `gut_adult` and `gut_infant` into `body_site = gut`, and creates a teaching `status` variable from the `simulated` flag so that later models can demonstrate covariate adjustment.
 
 > 💡 **Why start with inspection?**
 > Many downstream errors in microbiome analysis come from mismatched sample names, missing metadata, or unexpected factor levels. Inspecting the object before modelling confirms that the data structure matches the biological question.
