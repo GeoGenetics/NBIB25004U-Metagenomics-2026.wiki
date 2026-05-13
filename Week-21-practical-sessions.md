@@ -195,6 +195,28 @@ rank_names(ps)
 sample_variables(ps)
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Read the saved phyloseq object from the course data directory.
+ps <- readRDS("data/phyloseq_augmented.rds")
+
+# Print a compact summary of the phyloseq object, including sample and taxon counts.
+ps
+
+# Inspect the sample metadata table attached to the phyloseq object.
+sample_data(ps)
+
+# List the available taxonomic ranks, such as kingdom, phylum, genus, and species.
+rank_names(ps)
+
+# List the metadata variables that can be used for filtering, plotting, or modelling.
+sample_variables(ps)
+```
+
+</details>
+
 This first inspection tells you:
 
 - how many samples are present,
@@ -253,6 +275,26 @@ meta_rel <- as.data.frame(sample_data(ps_rel))
 tax_rel <- as.data.frame(tax_table(ps_rel))
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Convert raw counts to relative abundances within each sample.
+# For each sample, every count is divided by that sample's total count.
+ps_rel <- transform_sample_counts(ps, function(x) x / sum(x))
+
+# Extract the relative-abundance table and transpose it so samples are rows.
+otu_rel <- as.data.frame(t(otu_table(ps_rel)))
+
+# Extract sample metadata as a regular data frame for joining and plotting.
+meta_rel <- as.data.frame(sample_data(ps_rel))
+
+# Extract the taxonomy table as a regular data frame for adding taxonomic labels.
+tax_rel <- as.data.frame(tax_table(ps_rel))
+```
+
+</details>
+
 Raw read counts are affected by sequencing depth. Relative abundance places every sample on the same 0-1 scale by dividing each taxon count by the total count in that sample.
 
 > ⚠️ **Relative abundance is useful, but not perfect**
@@ -270,6 +312,25 @@ plot_bar(ps_genus, fill = "genus") +
   theme_bw() +
   theme(axis.text.x = element_blank())
 ```
+
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Collapse taxa that share the same genus into a single genus-level abundance.
+ps_genus <- tax_glom(ps_rel, taxrank = "genus")
+
+# Draw a stacked barplot where each colour represents a genus.
+plot_bar(ps_genus, fill = "genus") +
+  # Split the plot by body site, age group, and health status.
+  facet_nested(~ body_site + age + status, scales = "free_x") +
+  # Use a simple high-contrast ggplot theme.
+  theme_bw() +
+  # Hide sample labels on the x-axis because there are too many to read clearly.
+  theme(axis.text.x = element_blank())
+```
+
+</details>
 
 Aggregating to genus level reduces visual clutter while preserving a biologically interpretable taxonomic resolution. The stacked barplot lets you compare major community shifts across body sites, age groups, and health status.
 
@@ -290,6 +351,24 @@ dat_rel <- otu_rel %>%
   left_join(tax_rel %>% rownames_to_column("taxon"), by = "taxon")
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Start from the relative-abundance matrix, where rows are samples and columns are taxa.
+dat_rel <- otu_rel %>%
+  # Move sample IDs from row names into an explicit column.
+  rownames_to_column("sample_id") %>%
+  # Convert the wide matrix into long format: one row per sample-taxon pair.
+  pivot_longer(-sample_id, names_to = "taxon", values_to = "rel_abund") %>%
+  # Add sample metadata such as body_site, age, and status.
+  left_join(meta_rel %>% as("data.frame") %>% rownames_to_column("sample_id"), by = "sample_id") %>%
+  # Add taxonomic annotations for each taxon.
+  left_join(tax_rel %>% rownames_to_column("taxon"), by = "taxon")
+```
+
+</details>
+
 Each row now represents one **sample-taxon combination**, with the taxon's relative abundance, taxonomy, and sample metadata all in the same table.
 
 > 💡 **Why long format?**
@@ -309,6 +388,20 @@ one_taxon <- dat_rel$taxon[3]
 # one_taxon <- dat_rel$taxon[20]
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Select the third taxon in dat_rel as the example taxon for exploratory plots.
+one_taxon <- dat_rel$taxon[3]
+
+# Alternative example taxa: remove the # from one line to explore a different taxon.
+# one_taxon <- dat_rel$taxon[5]
+# one_taxon <- dat_rel$taxon[20]
+```
+
+</details>
+
 Changing the index lets you explore how different taxa behave. Some taxa will be widespread; others will be nearly absent outside a specific niche.
 
 ---
@@ -323,6 +416,26 @@ dat_rel %>%
     geom_jitter(width = 0.15) +
     theme_bw()
 ```
+
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Start from the long relative-abundance table.
+dat_rel %>%
+  # Keep only the taxon selected above.
+  filter(taxon == one_taxon) %>%
+  # Plot relative abundance by body site, with matching fill colours.
+  ggplot(aes(x = body_site, y = rel_abund, fill = body_site)) +
+    # Draw boxplots but suppress outlier dots because raw points are added below.
+    geom_boxplot(outlier.shape = NA) +
+    # Add individual samples with slight horizontal jitter to reduce overlap.
+    geom_jitter(width = 0.15) +
+    # Use a simple high-contrast theme.
+    theme_bw()
+```
+
+</details>
 
 The boxplot summarises the distribution in each body site, while the jittered points show the raw sample-level values.
 
@@ -341,6 +454,26 @@ dat_rel %>%
     geom_jitter(width = 0.15) +
     theme_bw()
 ```
+
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Start from the long relative-abundance table.
+dat_rel %>%
+  # Keep the selected taxon and restrict the comparison to gut samples.
+  filter(taxon == one_taxon, body_site == "gut") %>%
+  # Plot relative abundance by age group within the gut samples.
+  ggplot(aes(x = age, y = rel_abund, fill = body_site)) +
+    # Show the group-level distribution while hiding automatic outlier dots.
+    geom_boxplot(outlier.shape = NA) +
+    # Overlay each sample so sparse or outlier-driven patterns are visible.
+    geom_jitter(width = 0.15) +
+    # Use a simple high-contrast theme.
+    theme_bw()
+```
+
+</details>
 
 This plot gives a first visual impression of whether a taxon is age-associated in the gut. It does not replace statistical testing, but it helps you understand what the later model estimates mean.
 
@@ -369,6 +502,28 @@ dat_rel %>%
     theme_bw()
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Start from the long relative-abundance table.
+dat_rel %>%
+  # Focus on gut samples because the differential abundance tests compare gut samples.
+  filter(body_site == "gut") %>%
+  # Calculate zero frequency separately for each taxon.
+  group_by(taxon) %>%
+  # mean(rel_abund == 0) gives the proportion of samples where the taxon is absent.
+  summarise(prop_zero = mean(rel_abund == 0), .groups = "drop") %>%
+  # Plot the distribution of zero proportions across taxa.
+  ggplot(aes(x = prop_zero)) +
+    # Use bins of width 0.05 so each bin represents a 5 percentage-point interval.
+    geom_histogram(binwidth = 0.05, fill = "steelblue", color = "white") +
+    # Use a simple high-contrast theme.
+    theme_bw()
+```
+
+</details>
+
 This histogram shows the proportion of gut samples where each taxon has zero relative abundance.
 
 > ⚠️ **Why zero-inflation matters**
@@ -388,6 +543,28 @@ dat_rel %>%
     theme_bw()
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Start from the long relative-abundance table.
+dat_rel %>%
+  # Keep gut samples, selected example taxa, and non-zero abundance values.
+  filter(body_site == "gut", taxon %in% example_taxa, rel_abund > 0) %>%
+  # Combine genus and species into a readable facet label.
+  mutate(label = paste(genus, species)) %>%
+  # Plot the distribution of non-zero relative abundances.
+  ggplot(aes(x = rel_abund)) +
+    # Draw one histogram per taxon.
+    geom_histogram(bins = 20, fill = "steelblue", color = "white") +
+    # Give each taxon its own panel and scale because abundances can differ strongly.
+    facet_wrap(~ label, scales = "free") +
+    # Use a simple high-contrast theme.
+    theme_bw()
+```
+
+</details>
+
 Even when zeros are removed, most taxa remain strongly right-skewed. This means that means and variances can be heavily influenced by a few samples.
 
 ---
@@ -404,6 +581,30 @@ dat_rel %>%
     facet_wrap(~ label, scales = "free") +
     theme_bw()
 ```
+
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Start from the long relative-abundance table.
+dat_rel %>%
+  # Keep gut samples and the selected example taxa.
+  filter(body_site == "gut", taxon %in% example_taxa) %>%
+  # Combine genus and species into a readable facet label.
+  mutate(label = paste(genus, species)) %>%
+  # Build Q-Q plots by comparing observed abundances to normal-theory quantiles.
+  ggplot(aes(sample = rel_abund)) +
+    # Plot the observed quantiles.
+    stat_qq(size = 0.8, alpha = 0.6) +
+    # Add the reference line expected under approximate normality.
+    stat_qq_line(color = "red", linetype = "dashed") +
+    # Show each taxon separately with its own scale.
+    facet_wrap(~ label, scales = "free") +
+    # Use a simple high-contrast theme.
+    theme_bw()
+```
+
+</details>
 
 If points followed the dashed line, a normal model would be plausible. Strong curvature or J-shaped patterns indicate non-normality.
 
@@ -440,6 +641,34 @@ wilcox_results <- dat_rel %>%
   mutate(q_value = p.adjust(p_value, method = "BH"))
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Create a result table with one Wilcoxon test per taxon.
+wilcox_results <- dat_rel %>%
+  # Restrict the analysis to gut samples.
+  filter(body_site == "gut") %>%
+  # Run the same summary and test separately for every taxon.
+  group_by(taxon, genus, species) %>%
+  summarise(
+    # Test whether relative abundance ranks differ between age groups.
+    p_value = wilcox.test(rel_abund ~ age, exact = FALSE)$p.value,
+    # Calculate the mean relative abundance in adult gut samples.
+    mean_adult = mean(rel_abund[age == "adult"]),
+    # Calculate the mean relative abundance in infant gut samples.
+    mean_infant = mean(rel_abund[age == "infant"]),
+    # Convert the adult/infant abundance ratio to a log2 fold change.
+    log2_fc = log2((mean_adult + 1e-6) / (mean_infant + 1e-6)),
+    # Drop the grouping structure after summarising.
+    .groups = "drop"
+  ) %>%
+  # Correct raw p-values for multiple testing using Benjamini-Hochberg FDR.
+  mutate(q_value = p.adjust(p_value, method = "BH"))
+```
+
+</details>
+
 The result table contains:
 
 | Column | Meaning |
@@ -468,6 +697,31 @@ wilcox_adult_enriched <- wilcox_results %>%
   arrange(-log2_fc) %>%
   head(10)
 ```
+
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Find the taxa with the strongest negative log2 fold changes.
+wilcox_infant_enriched <- wilcox_results %>%
+  # Keep the identifiers, effect size, and significance columns needed for interpretation.
+  select(taxon, genus, species, mean_adult, mean_infant, log2_fc, p_value, q_value) %>%
+  # Sort from most infant-enriched to least infant-enriched.
+  arrange(log2_fc) %>%
+  # Keep the top 10 rows.
+  head(10)
+
+# Find the taxa with the strongest positive log2 fold changes.
+wilcox_adult_enriched <- wilcox_results %>%
+  # Keep the same columns so the two tables can be compared directly.
+  select(taxon, genus, species, mean_adult, mean_infant, log2_fc, p_value, q_value) %>%
+  # Sort from most adult-enriched to least adult-enriched.
+  arrange(-log2_fc) %>%
+  # Keep the top 10 rows.
+  head(10)
+```
+
+</details>
 
 The top infant-enriched taxa are those with the most negative fold changes. The top adult-enriched taxa are those with the most positive fold changes.
 
@@ -540,6 +794,43 @@ glm_age_results <- dat_rel %>%
   )
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Create a result table with one age-only linear model per taxon.
+glm_age_results <- dat_rel %>%
+  # Restrict the analysis to gut samples.
+  filter(body_site == "gut") %>%
+  # Set infant as the reference level, so the ageadult coefficient means adult minus infant.
+  mutate(age = factor(age, levels = c("infant", "adult"))) %>%
+  # Fit the same model separately for every taxon.
+  group_by(taxon, genus, species) %>%
+  group_modify(~ {
+    # Model log10-transformed relative abundance as a function of age.
+    fit <- glm(
+      log10(rel_abund + 1e-6) ~ age,
+      data = .x,
+      family = gaussian()
+    )
+
+    # Convert the model summary into a tidy data frame.
+    broom::tidy(fit)
+  }) %>%
+  # Remove grouping so later operations act on the full result table.
+  ungroup() %>%
+  # Keep only the adult-vs-infant age coefficient.
+  filter(term == "ageadult") %>%
+  mutate(
+    # Correct p-values across taxa using Benjamini-Hochberg FDR.
+    q_value = p.adjust(p.value, method = "BH"),
+    # Back-transform the log10 estimate into an adult/infant fold change.
+    fold_change_adult_vs_infant = 10^estimate
+  )
+```
+
+</details>
+
 The model estimates the difference between adults and infants on the `log10(relative abundance)` scale.
 
 | Quantity | Interpretation |
@@ -598,6 +889,47 @@ glm_age_adjusted_status_results <- dat_rel %>%
   )
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Create a result table with one age-plus-status model per taxon.
+glm_age_adjusted_status_results <- dat_rel %>%
+  # Restrict the analysis to gut samples.
+  filter(body_site == "gut") %>%
+  mutate(
+    # Set infant as the reference level for the age comparison.
+    age = factor(age, levels = c("infant", "adult")),
+    # Set healthy as the reference level for the health-status adjustment.
+    status = factor(status, levels = c("healthy", "sick"))
+  ) %>%
+  # Fit the same adjusted model separately for every taxon.
+  group_by(taxon, genus, species) %>%
+  group_modify(~ {
+    # Model log10-transformed relative abundance using age and health status.
+    fit <- glm(
+      log10(rel_abund + 1e-6) ~ age + status,
+      data = .x,
+      family = gaussian()
+    )
+
+    # Convert the model summary into a tidy data frame.
+    broom::tidy(fit)
+  }) %>%
+  # Remove grouping so filtering and p-value adjustment use the full result table.
+  ungroup() %>%
+  # Keep only the age effect, because status is included here as an adjustment variable.
+  filter(term == "ageadult") %>%
+  mutate(
+    # Correct age-effect p-values across taxa using Benjamini-Hochberg FDR.
+    q_value = p.adjust(p.value, method = "BH"),
+    # Back-transform the log10 estimate into an adjusted adult/infant fold change.
+    fold_change_adult_vs_infant_adjusted_for_status = 10^estimate
+  )
+```
+
+</details>
+
 Only the `ageadult` term is retained because the practical focuses on the age effect. The model also estimates a `statussick` coefficient internally, but that coefficient is not the target here.
 
 ---
@@ -633,11 +965,31 @@ The practical uses **Benjamini-Hochberg FDR correction**:
 mutate(q_value = p.adjust(p_value, method = "BH"))
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Add a q_value column by applying Benjamini-Hochberg correction to raw p-values.
+mutate(q_value = p.adjust(p_value, method = "BH"))
+```
+
+</details>
+
 or equivalently for model outputs:
 
 ```r
 mutate(q_value = p.adjust(p.value, method = "BH"))
 ```
+
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Model summaries from broom use p.value, so this corrects that column instead.
+mutate(q_value = p.adjust(p.value, method = "BH"))
+```
+
+</details>
 
 > 💡 **How to report significance**
 > Use `q_value`, not the raw p-value, when deciding which taxa are significant. A threshold such as `q_value < 0.05` means that roughly 5% of the declared discoveries are expected to be false positives under the assumptions of the correction.
@@ -688,6 +1040,30 @@ meta_clr <- as.data.frame(sample_data(ps_clr))
 tax_clr <- as.data.frame(tax_table(ps_clr))
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Apply the centred log-ratio transformation to each sample in the phyloseq object.
+ps_clr <- transform_sample_counts(ps, function(x) {
+  # Add a tiny pseudo-count so zeros can be used in logarithms.
+  x <- x + 1e-9
+  # Subtract the sample's mean log abundance from each taxon's log abundance.
+  log(x) - mean(log(x))
+})
+
+# Extract the CLR-transformed abundance table and transpose it so samples are rows.
+otu_clr <- as.data.frame(t(otu_table(ps_clr)))
+
+# Extract sample metadata for later joins and model design matrices.
+meta_clr <- as.data.frame(sample_data(ps_clr))
+
+# Extract taxonomic annotations for labelling CLR results.
+tax_clr <- as.data.frame(tax_table(ps_clr))
+```
+
+</details>
+
 CLR values are no longer constrained to the 0-1 range:
 
 - positive CLR values mean a taxon is above the sample's geometric mean,
@@ -708,6 +1084,24 @@ dat_clr <- otu_clr %>%
   left_join(meta_clr %>% as("data.frame") %>% rownames_to_column("sample_id"), by = "sample_id") %>%
   left_join(tax_clr %>% rownames_to_column("taxon"), by = "taxon")
 ```
+
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Start from the CLR abundance matrix, where rows are samples and columns are taxa.
+dat_clr <- otu_clr %>%
+  # Move sample IDs from row names into an explicit column.
+  rownames_to_column("sample_id") %>%
+  # Convert the wide CLR matrix into long format.
+  pivot_longer(-sample_id, names_to = "taxon", values_to = "clr") %>%
+  # Add sample metadata such as body_site, age, and status.
+  left_join(meta_clr %>% as("data.frame") %>% rownames_to_column("sample_id"), by = "sample_id") %>%
+  # Add taxonomic labels for each taxon.
+  left_join(tax_clr %>% rownames_to_column("taxon"), by = "taxon")
+```
+
+</details>
 
 This mirrors the earlier `dat_rel` object, but the response variable is now `clr` instead of `rel_abund`.
 
@@ -735,6 +1129,42 @@ clr_age_adjusted_status_results <- dat_clr %>%
   filter(term == "ageadult") %>%
   mutate(q_value = p.adjust(p.value, method = "BH"))
 ```
+
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Create a result table with one CLR-based adjusted linear model per taxon.
+clr_age_adjusted_status_results <- dat_clr %>%
+  # Restrict the analysis to gut samples.
+  filter(body_site == "gut") %>%
+  mutate(
+    # Set infant as the reference age level.
+    age = factor(age, levels = c("infant", "adult")),
+    # Set healthy as the reference status level.
+    status = factor(status, levels = c("healthy", "sick"))
+  ) %>%
+  # Fit the same CLR model separately for every taxon.
+  group_by(taxon, genus, species) %>%
+  group_modify(~ {
+    # Model CLR abundance as a function of age and health status.
+    fit <- lm(
+      clr ~ age + status,
+      data = .x
+    )
+
+    # Convert the model summary into a tidy data frame.
+    broom::tidy(fit)
+  }) %>%
+  # Remove grouping before filtering and multiple-testing correction.
+  ungroup() %>%
+  # Keep the adult-vs-infant age coefficient.
+  filter(term == "ageadult") %>%
+  # Correct the age-effect p-values across taxa using Benjamini-Hochberg FDR.
+  mutate(q_value = p.adjust(p.value, method = "BH"))
+```
+
+</details>
 
 The `ageadult` estimate is now a difference in CLR values between adults and infants, adjusted for health status.
 
@@ -776,6 +1206,38 @@ comparison_results <- wilcox_results %>%
   )
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Start the comparison table from the Wilcoxon results.
+comparison_results <- wilcox_results %>%
+  # Keep taxon labels plus Wilcoxon effect sizes and q-values.
+  select(taxon, genus, species,
+         wilcox_log2fc = log2_fc,
+         wilcox_q = q_value) %>%
+  left_join(
+    # Add the age-only GLM estimate and q-value.
+    glm_age_results %>%
+      select(taxon, glm_estimate = estimate, glm_q = q_value),
+    by = "taxon"
+  ) %>%
+  left_join(
+    # Add the status-adjusted GLM estimate and q-value.
+    glm_age_adjusted_status_results %>%
+      select(taxon, glm_adj_estimate = estimate, glm_adj_q = q_value),
+    by = "taxon"
+  ) %>%
+  left_join(
+    # Add the status-adjusted CLR model estimate and q-value.
+    clr_age_adjusted_status_results %>%
+      select(taxon, clr_estimate = estimate, clr_q = q_value),
+    by = "taxon"
+  )
+```
+
+</details>
+
 This creates one comparison table where each taxon has effect sizes and q-values from every method.
 
 ---
@@ -796,6 +1258,29 @@ sig_summary <- tibble(
 sig_summary
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Build a small summary table with one row per method.
+sig_summary <- tibble(
+  # Name the four differential-abundance approaches compared in the practical.
+  method = c("Wilcoxon", "GLM", "GLM adjusted", "CLR"),
+  # Count how many taxa pass the q-value threshold in each method.
+  n_significant = c(
+    sum(wilcox_results$q_value < 0.05, na.rm = TRUE),
+    sum(glm_age_results$q_value < 0.05, na.rm = TRUE),
+    sum(glm_age_adjusted_status_results$q_value < 0.05, na.rm = TRUE),
+    sum(clr_age_adjusted_status_results$q_value < 0.05, na.rm = TRUE)
+  )
+)
+
+# Print the summary table.
+sig_summary
+```
+
+</details>
+
 Methods that detect many taxa are not automatically better. They may be more sensitive, but they may also be more prone to false positives. Conservative methods may miss real biology but provide stronger confidence in the taxa they do detect.
 
 ---
@@ -810,6 +1295,25 @@ all_methods_sig <- comparison_results %>%
 
 all_methods_sig
 ```
+
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Start from the merged method-comparison table.
+all_methods_sig <- comparison_results %>%
+  # Keep only taxa that are significant after FDR correction in all four methods.
+  filter(wilcox_q < 0.05, glm_q < 0.05, glm_adj_q < 0.05, clr_q < 0.05) %>%
+  # Keep readable taxon labels and the q-values from each method.
+  select(genus, species, wilcox_q, glm_q, glm_adj_q, clr_q) %>%
+  # Sort by the Wilcoxon q-value as one simple way to order the table.
+  arrange(wilcox_q)
+
+# Print the taxa supported by all four methods.
+all_methods_sig
+```
+
+</details>
 
 Taxa significant across all four methods are the strongest candidates for robust age-associated microbes in this dataset.
 
@@ -857,6 +1361,29 @@ gut_clr_mat <- dat_clr %>%
 gut_meta <- meta_clr[rownames(gut_clr_mat), ] %>% as("data.frame")
 ```
 
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Build the community matrix used as the RDA response.
+gut_clr_mat <- dat_clr %>%
+  # RDA is focused on gut samples in this practical.
+  filter(body_site == "gut") %>%
+  # Keep only the sample identifier, taxon identifier, and CLR abundance.
+  select(sample_id, taxon, clr) %>%
+  # Convert from long format to a matrix-like wide format: samples x taxa.
+  pivot_wider(names_from = taxon, values_from = clr) %>%
+  # Move sample IDs into row names because vegan ordination functions expect row names.
+  column_to_rownames("sample_id") %>%
+  # Convert the data frame to a numeric matrix for RDA.
+  as.matrix()
+
+# Reorder the metadata so its rows match the sample order in the community matrix.
+gut_meta <- meta_clr[rownames(gut_clr_mat), ] %>% as("data.frame")
+```
+
+</details>
+
 RDA needs:
 
 - a response matrix with samples as rows and taxa as columns,
@@ -869,6 +1396,16 @@ RDA needs:
 ```r
 rda_age <- rda(gut_clr_mat ~ age + status, data = gut_meta)
 ```
+
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Fit an RDA model that explains CLR community composition using age and status.
+rda_age <- rda(gut_clr_mat ~ age + status, data = gut_meta)
+```
+
+</details>
 
 This model constrains the ordination axes to combinations of `age` and `status`. In other words, the plot is not just describing total community variation; it is specifically showing the part of the variation explained by the predictors in the formula.
 
@@ -883,6 +1420,19 @@ This model constrains the ordination axes to combinations of `age` and `status`.
 anova(rda_age, permutations = 999)
 anova(rda_age, by = "term", permutations = 999)
 ```
+
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Test whether the full constrained RDA model explains more variation than expected by chance.
+anova(rda_age, permutations = 999)
+
+# Test each explanatory variable separately to compare age and status effects.
+anova(rda_age, by = "term", permutations = 999)
+```
+
+</details>
 
 The first test asks whether the overall constrained model explains more community variation than expected by chance. The second test evaluates predictors term by term, allowing you to compare the contribution of `age` and `status`.
 
@@ -902,6 +1452,26 @@ rda_taxa <- tibble(
 ) %>%
   arrange(desc(abs(rda1_loading)))
 ```
+
+<details>
+<summary>Annotated code</summary>
+
+```r
+# Extract taxon scores from the first RDA axis.
+taxon_scores <- scores(rda_age, display = "species")[, 1]
+
+# Turn the named score vector into a tidy table.
+rda_taxa <- tibble(
+  # Keep the taxon identifier from the score names.
+  taxon = names(taxon_scores),
+  # Store each taxon's loading on RDA1.
+  rda1_loading = taxon_scores
+) %>%
+  # Sort taxa by the size of their loading, regardless of direction.
+  arrange(desc(abs(rda1_loading)))
+```
+
+</details>
 
 Taxa with large absolute RDA1 loadings contribute most strongly to the primary constrained axis. Positive and negative loadings point toward opposite ends of the community gradient.
 
