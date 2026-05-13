@@ -1,3 +1,765 @@
-## Objectives
-## Example workflow
-## Example results
+# 🧬 Differential Abundance Analysis Workflow
+
+## 📌 Overview
+
+In this practical you will analyse differential abundance patterns in microbiome data using an already assembled **phyloseq** object. The session starts with basic data inspection and exploratory visualisation, then compares four increasingly sophisticated approaches for identifying taxa that differ between **infant** and **adult** gut microbiomes.
+
+The workflow has seven conceptual phases:
+
+1. **Load and inspect the phyloseq object**
+2. **Visualise community composition and individual taxa**
+3. **Diagnose the statistical properties of microbiome abundance data**
+4. **Test age-associated taxa with a Wilcoxon rank-sum test**
+5. **Fit linear models with and without health-status adjustment**
+6. **Account for compositionality with CLR transformation and compare all methods**
+7. **Use constrained ordination to identify community-level drivers**
+
+---
+
+> 🧬 **In-class vs after-class**
+> - **During the class** you will run `week21_differential_abundance/differential_abundance.Rmd` chunk by chunk in RStudio. The main objective is to understand what each method assumes, what each result table contains, and how the plots should be interpreted.
+> - **After the class**, re-run the practical by changing the example taxa selected in the exploratory plots. Compare whether the same biological conclusions hold for different taxa and across different statistical methods.
+> - The formal differential abundance tests focus on **gut samples** and compare `age = infant` against `age = adult`. Other body sites are used at the beginning to understand the broader community structure.
+
+> ⚙️ **Working directory layout used by the Rmd**
+> ```
+> NBIB25004U-Metagenomics-2026/
+> ├── data/
+> │   ├── phyloseq_augmented.rds          # Main input object for this practical
+> │   ├── mag_table.tsv                   # Abundance table used in earlier sessions
+> │   ├── sample_data.tsv                 # Sample metadata
+> │   └── tax_table.tsv                   # Taxonomic annotation
+> │
+> └── week21_differential_abundance/
+>     └── differential_abundance.Rmd      # Practical script
+> ```
+
+> 💡 **Important**
+> Run the chunks in order. Several later analyses depend on objects created earlier, especially `dat_rel`, `wilcox_results`, `glm_age_results`, `glm_age_adjusted_status_results`, `dat_clr`, `clr_age_adjusted_status_results`, and `comparison_results`.
+
+---
+
+## 🧪 1. Load and Inspect the Data
+
+The practical starts from a saved **phyloseq** object. A phyloseq object bundles together the abundance table, taxonomy table, sample metadata, and optionally a phylogenetic tree. This keeps the different layers of a microbiome dataset synchronised during filtering, transformation, and plotting.
+
+### 🔹 Step 1 — Open the practical in RStudio
+
+Open:
+
+```text
+week21_differential_abundance/differential_abundance.Rmd
+```
+
+The repository Binder/RStudio environment already contains the packages needed for the R-based practical sessions.
+
+---
+
+### 🔹 Step 2 — Load the required R packages
+
+The Rmd begins by loading the packages used for microbiome data handling, data wrangling, plotting, model fitting, and ordination:
+
+```r
+library(phyloseq)
+library(vegan)
+library(dplyr)
+library(tibble)
+library(purrr)
+library(stringr)
+library(ggplot2)
+library(patchwork)
+library(tidyverse)
+library(ggh4x)
+library(lme4)
+library(lmerTest)
+library(broom.mixed)
+library(microbiome)
+```
+
+The most important packages for this practical are `phyloseq`, `tidyverse`, `vegan`, `ggh4x`, and the model-summary tools used through `broom::tidy()`.
+
+---
+
+### 🔹 Step 3 — Load the phyloseq object
+
+```r
+ps <- readRDS("data/phyloseq_augmented.rds")
+ps
+sample_data(ps)
+rank_names(ps)
+sample_variables(ps)
+```
+
+This first inspection tells you:
+
+- how many samples are present,
+- how many taxa are present,
+- which taxonomic ranks are available,
+- which sample metadata variables can be used in downstream analyses.
+
+The key metadata variables for this practical are:
+
+| Variable | Role in the practical |
+| --- | --- |
+| `body_site` | Used to compare broad community composition and then focus on gut samples |
+| `age` | Main variable of interest: adult vs infant |
+| `status` | Potential confounder: healthy vs sick |
+
+> 💡 **Why start with inspection?**
+> Many downstream errors in microbiome analysis come from mismatched sample names, missing metadata, or unexpected factor levels. Inspecting the object before modelling confirms that the data structure matches the biological question.
+
+---
+
+## 📊 2. Visualise Community Composition
+
+Before testing individual taxa, we first look at the overall community composition. This is a sanity check: if gut, oral, skin, or vaginal samples are compositionally distinct, that should be visible before formal modelling.
+
+### 🔹 Step 1 — Convert counts to relative abundance
+
+```r
+ps_rel <- transform_sample_counts(ps, function(x) x / sum(x))
+otu_rel <- as.data.frame(t(otu_table(ps_rel)))
+meta_rel <- as.data.frame(sample_data(ps_rel))
+tax_rel <- as.data.frame(tax_table(ps_rel))
+```
+
+Raw read counts are affected by sequencing depth. Relative abundance places every sample on the same 0-1 scale by dividing each taxon count by the total count in that sample.
+
+> ⚠️ **Relative abundance is useful, but not perfect**
+> Relative abundances are easy to visualise, but they are **compositional**: all taxa in a sample must sum to one. This means an apparent decrease in one taxon can be caused by an increase in another. The practical returns to this issue in the CLR section.
+
+---
+
+### 🔹 Step 2 — Aggregate taxa to genus level
+
+```r
+ps_genus <- tax_glom(ps_rel, taxrank = "genus")
+
+plot_bar(ps_genus, fill = "genus") +
+  facet_nested(~ body_site + age + status, scales = "free_x") +
+  theme_bw() +
+  theme(axis.text.x = element_blank())
+```
+
+Aggregating to genus level reduces visual clutter while preserving a biologically interpretable taxonomic resolution. The stacked barplot lets you compare major community shifts across body sites, age groups, and health status.
+
+> 🧠 Discussion
+> Look for genera that dominate specific body sites. Do gut samples look compositionally different from other body sites? Are infant gut samples visually distinct from adult gut samples before any statistical test is run?
+
+---
+
+### 🔹 Step 3 — Reshape the data into long format
+
+The Rmd creates a tidy long-format table called `dat_rel`:
+
+```r
+dat_rel <- otu_rel %>%
+  rownames_to_column("sample_id") %>%
+  pivot_longer(-sample_id, names_to = "taxon", values_to = "rel_abund") %>%
+  left_join(meta_rel %>% as("data.frame") %>% rownames_to_column("sample_id"), by = "sample_id") %>%
+  left_join(tax_rel %>% rownames_to_column("taxon"), by = "taxon")
+```
+
+Each row now represents one **sample-taxon combination**, with the taxon's relative abundance, taxonomy, and sample metadata all in the same table.
+
+> 💡 **Why long format?**
+> Long format is ideal for `dplyr` and `ggplot2`: it makes it easy to filter one taxon, group by taxon, split by age, and join taxonomic labels to statistical results.
+
+---
+
+## 🔍 3. Explore Individual Taxa
+
+Formal tests are easier to interpret if you first look at individual taxon abundance profiles. The Rmd selects one taxon by index and plots it across body sites and then across age groups within the gut.
+
+### 🔹 Step 1 — Pick one taxon
+
+```r
+one_taxon <- dat_rel$taxon[3]
+# one_taxon <- dat_rel$taxon[5]
+# one_taxon <- dat_rel$taxon[20]
+```
+
+Changing the index lets you explore how different taxa behave. Some taxa will be widespread; others will be nearly absent outside a specific niche.
+
+---
+
+### 🔹 Step 2 — Compare the taxon across body sites
+
+```r
+dat_rel %>%
+  filter(taxon == one_taxon) %>%
+  ggplot(aes(x = body_site, y = rel_abund, fill = body_site)) +
+    geom_boxplot(outlier.shape = NA) +
+    geom_jitter(width = 0.15) +
+    theme_bw()
+```
+
+The boxplot summarises the distribution in each body site, while the jittered points show the raw sample-level values.
+
+> 💡 **Why show points on top of boxplots?**
+> Microbiome datasets often have small sample sizes and many zeros. The raw points reveal whether a pattern is shared by many samples or driven by one or two high-abundance outliers.
+
+---
+
+### 🔹 Step 3 — Compare the same taxon between infant and adult gut samples
+
+```r
+dat_rel %>%
+  filter(taxon == one_taxon, body_site == "gut") %>%
+  ggplot(aes(x = age, y = rel_abund, fill = body_site)) +
+    geom_boxplot(outlier.shape = NA) +
+    geom_jitter(width = 0.15) +
+    theme_bw()
+```
+
+This plot gives a first visual impression of whether a taxon is age-associated in the gut. It does not replace statistical testing, but it helps you understand what the later model estimates mean.
+
+---
+
+## 🧪 4. Diagnose the Data Before Testing
+
+Microbiome abundance data rarely satisfy the assumptions of simple parametric tests. The practical demonstrates three common features:
+
+1. **Zero-inflation**: many taxa are absent from many samples.
+2. **Right-skewed distributions**: most non-zero values are small, with a few large values.
+3. **Departure from normality**: taxon abundances do not follow a Gaussian distribution.
+
+### 🔹 Step 1 — Check zero-inflation
+
+```r
+dat_rel %>%
+  filter(body_site == "gut") %>%
+  group_by(taxon) %>%
+  summarise(prop_zero = mean(rel_abund == 0), .groups = "drop") %>%
+  ggplot(aes(x = prop_zero)) +
+    geom_histogram(binwidth = 0.05, fill = "steelblue", color = "white") +
+    theme_bw()
+```
+
+This histogram shows the proportion of gut samples where each taxon has zero relative abundance.
+
+> ⚠️ **Why zero-inflation matters**
+> A taxon present in only a few samples cannot be well represented by a symmetric continuous distribution. This is one reason why microbiome differential abundance is more difficult than applying a simple `t.test()` to every taxon.
+
+---
+
+### 🔹 Step 2 — Inspect skewness among non-zero values
+
+```r
+dat_rel %>%
+  filter(body_site == "gut", taxon %in% example_taxa, rel_abund > 0) %>%
+  mutate(label = paste(genus, species)) %>%
+  ggplot(aes(x = rel_abund)) +
+    geom_histogram(bins = 20, fill = "steelblue", color = "white") +
+    facet_wrap(~ label, scales = "free") +
+    theme_bw()
+```
+
+Even when zeros are removed, most taxa remain strongly right-skewed. This means that means and variances can be heavily influenced by a few samples.
+
+---
+
+### 🔹 Step 3 — Use Q-Q plots to assess normality
+
+```r
+dat_rel %>%
+  filter(body_site == "gut", taxon %in% example_taxa) %>%
+  mutate(label = paste(genus, species)) %>%
+  ggplot(aes(sample = rel_abund)) +
+    stat_qq(size = 0.8, alpha = 0.6) +
+    stat_qq_line(color = "red", linetype = "dashed") +
+    facet_wrap(~ label, scales = "free") +
+    theme_bw()
+```
+
+If points followed the dashed line, a normal model would be plausible. Strong curvature or J-shaped patterns indicate non-normality.
+
+> 🧠 Discussion
+> Which assumption fails most clearly: absence of zeros, symmetry, or normality? How might that affect p-values from a standard parametric test?
+
+---
+
+## 🧬 5. Wilcoxon Rank-Sum Test
+
+The **Wilcoxon rank-sum test** is a non-parametric alternative to a two-sample t-test. Instead of modelling the raw abundance values directly, it ranks all observations and asks whether one group tends to have higher ranks than the other.
+
+This makes it more robust to skewness, outliers, and non-normality.
+
+### 🔹 Step 1 — Run one Wilcoxon test per taxon
+
+```r
+wilcox_results <- dat_rel %>%
+  filter(body_site == "gut") %>%
+  group_by(taxon, genus, species) %>%
+  summarise(
+    p_value = wilcox.test(rel_abund ~ age, exact = FALSE)$p.value,
+    mean_adult = mean(rel_abund[age == "adult"]),
+    mean_infant = mean(rel_abund[age == "infant"]),
+    log2_fc = log2((mean_adult + 1e-6) / (mean_infant + 1e-6)),
+    .groups = "drop"
+  ) %>%
+  mutate(q_value = p.adjust(p_value, method = "BH"))
+```
+
+The result table contains:
+
+| Column | Meaning |
+| --- | --- |
+| `p_value` | Raw Wilcoxon p-value for adult vs infant |
+| `q_value` | Benjamini-Hochberg adjusted p-value |
+| `mean_adult` | Mean relative abundance in adult gut samples |
+| `mean_infant` | Mean relative abundance in infant gut samples |
+| `log2_fc` | Log2 fold change: adult / infant |
+
+> 💡 **Interpreting `log2_fc`**
+> Positive values indicate adult enrichment. Negative values indicate infant enrichment. The pseudo-count `1e-6` prevents division by zero.
+
+---
+
+### 🔹 Step 2 — Inspect the strongest infant- and adult-enriched taxa
+
+```r
+wilcox_infant_enriched <- wilcox_results %>%
+  select(taxon, genus, species, mean_adult, mean_infant, log2_fc, p_value, q_value) %>%
+  arrange(log2_fc) %>%
+  head(10)
+
+wilcox_adult_enriched <- wilcox_results %>%
+  select(taxon, genus, species, mean_adult, mean_infant, log2_fc, p_value, q_value) %>%
+  arrange(-log2_fc) %>%
+  head(10)
+```
+
+The top infant-enriched taxa are those with the most negative fold changes. The top adult-enriched taxa are those with the most positive fold changes.
+
+> 🧠 Discussion
+> Do the top infant-associated taxa match what you expect biologically? In human gut studies, infant-associated taxa often include early colonisers and milk-associated bacteria, while adult-associated taxa often include strict anaerobes adapted to a more complex diet.
+
+---
+
+### 🔹 Step 3 — Use volcano plots and ranked bar charts
+
+The volcano plot combines effect size and significance:
+
+- x-axis: `log2_fc`
+- y-axis: `-log10(q_value)`
+- colour: adult-enriched, infant-enriched, or not significant
+
+Taxa in the upper-left are significant and infant-enriched. Taxa in the upper-right are significant and adult-enriched.
+
+> ⚠️ **Limitation of the Wilcoxon test**
+> The Wilcoxon test treats every taxon independently, does not model additional covariates such as health status, and does not address the compositional structure of relative abundance data. The next sections address these limitations.
+
+---
+
+## 📈 6. Age Difference Using Log-Transformed Linear Models
+
+The next method fits a Gaussian model to log-transformed relative abundance. This is more parametric than the Wilcoxon test, but it has an important advantage: model formulas can be extended to include additional covariates.
+
+### 🔹 Step 1 — Fit a model for age only
+
+```r
+glm_age_results <- dat_rel %>%
+  filter(body_site == "gut") %>%
+  mutate(age = factor(age, levels = c("infant", "adult"))) %>%
+  group_by(taxon, genus, species) %>%
+  group_modify(~ {
+    fit <- glm(
+      log10(rel_abund + 1e-6) ~ age,
+      data = .x,
+      family = gaussian()
+    )
+
+    broom::tidy(fit)
+  }) %>%
+  ungroup() %>%
+  filter(term == "ageadult") %>%
+  mutate(
+    q_value = p.adjust(p.value, method = "BH"),
+    fold_change_adult_vs_infant = 10^estimate
+  )
+```
+
+The model estimates the difference between adults and infants on the `log10(relative abundance)` scale.
+
+| Quantity | Interpretation |
+| --- | --- |
+| `estimate > 0` | Higher abundance in adults |
+| `estimate < 0` | Higher abundance in infants |
+| `10^estimate` | Fold change on the original abundance scale |
+| `q_value < 0.05` | Significant after FDR correction |
+
+---
+
+### 🔹 Step 2 — Compare model results to Wilcoxon results
+
+The GLM and Wilcoxon approaches should often agree on the strongest taxa, but they are not testing exactly the same thing:
+
+| Method | What it uses | Main strength | Main limitation |
+| --- | --- | --- | --- |
+| Wilcoxon | Rank order of abundances | Robust to skewness and outliers | Cannot include covariates |
+| GLM | Log-transformed abundance values | Provides model estimates and standard errors | Still sensitive to model assumptions |
+
+> 🧠 Discussion
+> Which taxa are found by both methods? Which taxa appear in one method only? Method-specific hits deserve closer inspection because they may be driven by zeros, outliers, or distributional assumptions.
+
+---
+
+## ⚖️ 7. Adjust the Linear Model for Health Status
+
+In observational data, variables can be correlated with each other. Here, `status` may be a confounder if healthy and sick samples are not evenly distributed between infants and adults.
+
+The adjusted model estimates the age effect **while holding health status constant**.
+
+### 🔹 Step 1 — Fit the adjusted model
+
+```r
+glm_age_adjusted_status_results <- dat_rel %>%
+  filter(body_site == "gut") %>%
+  mutate(
+    age = factor(age, levels = c("infant", "adult")),
+    status = factor(status, levels = c("healthy", "sick"))
+  ) %>%
+  group_by(taxon, genus, species) %>%
+  group_modify(~ {
+    fit <- glm(
+      log10(rel_abund + 1e-6) ~ age + status,
+      data = .x,
+      family = gaussian()
+    )
+
+    broom::tidy(fit)
+  }) %>%
+  ungroup() %>%
+  filter(term == "ageadult") %>%
+  mutate(
+    q_value = p.adjust(p.value, method = "BH"),
+    fold_change_adult_vs_infant_adjusted_for_status = 10^estimate
+  )
+```
+
+Only the `ageadult` term is retained because the practical focuses on the age effect. The model also estimates a `statussick` coefficient internally, but that coefficient is not the target here.
+
+---
+
+### 🔹 Step 2 — Interpret changes after adjustment
+
+Compare the adjusted and unadjusted GLM results:
+
+- taxa with stable estimates are robust to health-status adjustment,
+- taxa whose effects shrink may be partly confounded by health status,
+- taxa that change direction require careful interpretation,
+- taxa that lose significance after adjustment should not be described as clean age effects.
+
+> 💡 **Key concept: confounding**
+> A confounder is a variable associated with both the predictor and the outcome. Adjusting for `status` helps separate age-associated microbial patterns from disease-associated microbial patterns.
+
+---
+
+## 🧪 8. Compositional Analysis with CLR Transformation
+
+Relative abundances are **compositional** because all taxa in each sample sum to one. This creates dependence between taxa: if one taxon increases in relative abundance, at least one other taxon must decrease in relative terms, even if its absolute abundance did not change.
+
+The **centred log-ratio (CLR)** transformation addresses this by expressing each taxon relative to the geometric mean of the whole community in that sample:
+
+```text
+CLR(x_i) = log(x_i / geometric_mean(x))
+```
+
+### 🔹 Step 1 — Transform the phyloseq object
+
+```r
+ps_clr <- transform_sample_counts(ps, function(x) {
+  x <- x + 1e-9
+  log(x) - mean(log(x))
+})
+
+otu_clr <- as.data.frame(t(otu_table(ps_clr)))
+meta_clr <- as.data.frame(sample_data(ps_clr))
+tax_clr <- as.data.frame(tax_table(ps_clr))
+```
+
+CLR values are no longer constrained to the 0-1 range:
+
+- positive CLR values mean a taxon is above the sample's geometric mean,
+- negative CLR values mean a taxon is below the sample's geometric mean,
+- values are comparable across taxa in log-ratio space.
+
+> ⚠️ **Pseudo-counts and zeros**
+> CLR uses logarithms, so zeros must be handled before transformation. The practical adds a very small pseudo-count (`1e-9`) before taking logs.
+
+---
+
+### 🔹 Step 2 — Reshape CLR values into long format
+
+```r
+dat_clr <- otu_clr %>%
+  rownames_to_column("sample_id") %>%
+  pivot_longer(-sample_id, names_to = "taxon", values_to = "clr") %>%
+  left_join(meta_clr %>% as("data.frame") %>% rownames_to_column("sample_id"), by = "sample_id") %>%
+  left_join(tax_clr %>% rownames_to_column("taxon"), by = "taxon")
+```
+
+This mirrors the earlier `dat_rel` object, but the response variable is now `clr` instead of `rel_abund`.
+
+---
+
+### 🔹 Step 3 — Fit a CLR-based linear model
+
+```r
+clr_age_adjusted_status_results <- dat_clr %>%
+  filter(body_site == "gut") %>%
+  mutate(
+    age = factor(age, levels = c("infant", "adult")),
+    status = factor(status, levels = c("healthy", "sick"))
+  ) %>%
+  group_by(taxon, genus, species) %>%
+  group_modify(~ {
+    fit <- lm(
+      clr ~ age + status,
+      data = .x
+    )
+
+    broom::tidy(fit)
+  }) %>%
+  ungroup() %>%
+  filter(term == "ageadult") %>%
+  mutate(q_value = p.adjust(p.value, method = "BH"))
+```
+
+The `ageadult` estimate is now a difference in CLR values between adults and infants, adjusted for health status.
+
+> 💡 **Why this is the most compositionally appropriate model in the practical**
+> The CLR model no longer treats raw relative abundances as independent absolute measurements. Instead, it models each taxon relative to the whole-community geometric mean.
+
+---
+
+## 🔁 9. Compare Differential Abundance Methods
+
+No single method gives the full truth. The practical therefore compares all four approaches:
+
+1. Wilcoxon rank-sum test
+2. GLM on log-transformed relative abundance
+3. GLM adjusted for health status
+4. CLR-based linear model adjusted for health status
+
+### 🔹 Step 1 — Merge all result tables
+
+```r
+comparison_results <- wilcox_results %>%
+  select(taxon, genus, species,
+         wilcox_log2fc = log2_fc,
+         wilcox_q = q_value) %>%
+  left_join(
+    glm_age_results %>%
+      select(taxon, glm_estimate = estimate, glm_q = q_value),
+    by = "taxon"
+  ) %>%
+  left_join(
+    glm_age_adjusted_status_results %>%
+      select(taxon, glm_adj_estimate = estimate, glm_adj_q = q_value),
+    by = "taxon"
+  ) %>%
+  left_join(
+    clr_age_adjusted_status_results %>%
+      select(taxon, clr_estimate = estimate, clr_q = q_value),
+    by = "taxon"
+  )
+```
+
+This creates one comparison table where each taxon has effect sizes and q-values from every method.
+
+---
+
+### 🔹 Step 2 — Count significant taxa per method
+
+```r
+sig_summary <- tibble(
+  method = c("Wilcoxon", "GLM", "GLM adjusted", "CLR"),
+  n_significant = c(
+    sum(wilcox_results$q_value < 0.05, na.rm = TRUE),
+    sum(glm_age_results$q_value < 0.05, na.rm = TRUE),
+    sum(glm_age_adjusted_status_results$q_value < 0.05, na.rm = TRUE),
+    sum(clr_age_adjusted_status_results$q_value < 0.05, na.rm = TRUE)
+  )
+)
+
+sig_summary
+```
+
+Methods that detect many taxa are not automatically better. They may be more sensitive, but they may also be more prone to false positives. Conservative methods may miss real biology but provide stronger confidence in the taxa they do detect.
+
+---
+
+### 🔹 Step 3 — Identify taxa significant in all four methods
+
+```r
+all_methods_sig <- comparison_results %>%
+  filter(wilcox_q < 0.05, glm_q < 0.05, glm_adj_q < 0.05, clr_q < 0.05) %>%
+  select(genus, species, wilcox_q, glm_q, glm_adj_q, clr_q) %>%
+  arrange(wilcox_q)
+
+all_methods_sig
+```
+
+Taxa significant across all four methods are the strongest candidates for robust age-associated microbes in this dataset.
+
+> 🧠 Discussion
+> Do the taxa significant in all methods make biological sense? Are they enriched in the expected age group? Do they also appear among the strongest RDA loadings later?
+
+---
+
+### 🔹 Step 4 — Compare effect sizes and q-values visually
+
+The Rmd uses several plots to compare methods:
+
+| Plot | Question it answers |
+| --- | --- |
+| GLM vs adjusted GLM scatter plot | Does health-status adjustment change the age effect? |
+| Adjusted GLM vs CLR scatter plot | Does compositional correction change the inferred effect? |
+| Significant-method count bar chart | How many methods support each taxon? |
+| Directional heatmap | Are taxa consistently adult- or infant-enriched across methods? |
+| Wilcoxon vs CLR scatter plot | Do the most different methods agree on effect direction? |
+
+> 💡 **Most robust interpretation strategy**
+> Prioritise taxa with consistent direction, low q-values, and agreement across multiple methods. Treat taxa detected by only one method as hypotheses that require follow-up, not as final conclusions.
+
+---
+
+## 🧭 10. Constrained Ordination with RDA
+
+The univariate tests above analyse one taxon at a time. Microbiomes are communities, so the practical ends with a multivariate method: **redundancy analysis (RDA)**.
+
+RDA asks whether the whole community composition is structured by explanatory variables such as `age` and `status`.
+
+### 🔹 Step 1 — Build the CLR community matrix
+
+```r
+gut_clr_mat <- dat_clr %>%
+  filter(body_site == "gut") %>%
+  select(sample_id, taxon, clr) %>%
+  pivot_wider(names_from = taxon, values_from = clr) %>%
+  column_to_rownames("sample_id") %>%
+  as.matrix()
+
+gut_meta <- meta_clr[rownames(gut_clr_mat), ] %>% as("data.frame")
+```
+
+RDA needs:
+
+- a response matrix with samples as rows and taxa as columns,
+- a metadata table with the same samples in the same order.
+
+---
+
+### 🔹 Step 2 — Fit the constrained ordination
+
+```r
+rda_age <- rda(gut_clr_mat ~ age + status, data = gut_meta)
+```
+
+This model constrains the ordination axes to combinations of `age` and `status`. In other words, the plot is not just describing total community variation; it is specifically showing the part of the variation explained by the predictors in the formula.
+
+---
+
+### 🔹 Step 3 — Test the model with permutation ANOVA
+
+```r
+anova(rda_age, permutations = 999)
+anova(rda_age, by = "term", permutations = 999)
+```
+
+The first test asks whether the overall constrained model explains more community variation than expected by chance. The second test evaluates predictors term by term, allowing you to compare the contribution of `age` and `status`.
+
+> 💡 **Why permutations?**
+> Ordination tests often use permutations because they do not rely on simple parametric assumptions. Sample labels are shuffled repeatedly to build a null distribution for the explained variance.
+
+---
+
+### 🔹 Step 4 — Extract taxa driving the primary RDA axis
+
+```r
+taxon_scores <- scores(rda_age, display = "species")[, 1]
+
+rda_taxa <- tibble(
+  taxon = names(taxon_scores),
+  rda1_loading = taxon_scores
+) %>%
+  arrange(desc(abs(rda1_loading)))
+```
+
+Taxa with large absolute RDA1 loadings contribute most strongly to the primary constrained axis. Positive and negative loadings point toward opposite ends of the community gradient.
+
+---
+
+### 🔹 Step 5 — Interpret the RDA biplot
+
+The Rmd builds a biplot with:
+
+- sample points coloured by `age`,
+- sample shapes indicating `status`,
+- black arrows for explanatory variables,
+- grey arrows for the highest-loading taxa.
+
+In the biplot:
+
+| Visual element | Interpretation |
+| --- | --- |
+| Distance between sample points | Difference in community composition |
+| Direction of the `age` arrow | Main axis of age-associated community change |
+| Direction of the `status` arrow | Main axis of health-status-associated community change |
+| Taxon arrows | Taxa contributing strongly to the constrained axes |
+| Clustering by colour | Evidence that age structures the gut microbiome |
+
+> 🧠 Discussion
+> Do the top RDA taxa overlap with the taxa significant in all four univariate methods? Agreement between the RDA loadings and the differential abundance tests gives stronger evidence that those taxa are genuine drivers of the infant-adult gut microbiome difference.
+
+---
+
+## 📊 11. How to Read the Practical Results
+
+The practical deliberately shows several methods because differential abundance analysis is sensitive to assumptions. Use the following hierarchy when interpreting results:
+
+| Evidence level | Interpretation |
+| --- | --- |
+| Significant in all four methods, same direction | Strong candidate age-associated taxon |
+| Significant in adjusted GLM and CLR, same direction | Good candidate, especially if biologically plausible |
+| Significant before but not after status adjustment | Possible confounding by health status |
+| Significant only in Wilcoxon | May reflect rank differences, zero patterns, or outliers |
+| Significant only in CLR | May reflect compositional effects hidden in relative abundance |
+| Opposite directions across methods | Do not interpret without deeper inspection |
+
+> ⚠️ **Avoid over-interpreting p-values**
+> A low q-value indicates statistical evidence under a specific model. It does not by itself prove biological importance. Always consider effect size, direction, distribution shape, and consistency across methods.
+
+---
+
+## 🧠 Discussion Questions
+
+Use these questions while going through the Rmd:
+
+1. Why is it useful to visualise relative abundance before running statistical tests?
+2. Which feature of the data is most problematic for a standard t-test: zeros, skewness, non-normality, or compositionality?
+3. Do the Wilcoxon and GLM methods identify the same top infant- and adult-enriched taxa?
+4. Which taxa change most after adjusting for health status?
+5. Does the CLR model change the direction or significance of any major taxa?
+6. Which taxa are significant across all four methods?
+7. Do the strongest RDA loadings support the same biological story as the univariate tests?
+8. Which results would you trust most, and why?
+
+---
+
+## 📤 Suggested Outputs to Keep
+
+By the end of the practical, keep a record of:
+
+- the rendered HTML version of `differential_abundance.Rmd`,
+- the `sig_summary` table,
+- the `all_methods_sig` table,
+- the top infant- and adult-enriched taxa from each method,
+- the method-comparison heatmap,
+- the RDA biplot and top RDA loading bar chart,
+- a short written interpretation of which taxa are most robustly associated with infant vs adult gut microbiomes.
+
+> 📂 **Suggested interpretation note**
+> Write 5-10 lines summarising the biological conclusion. Focus on taxa that are consistent across methods, explain whether health-status adjustment changed the result, and state whether the CLR/RDA analyses support the same conclusion.
