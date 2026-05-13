@@ -59,6 +59,8 @@ You can run the analysis in either of two ways:
 - copy-paste code chunks from the Rmd into the R console,
 - or use the Rmd directly and run chunks inside the document with the green chunk-run buttons.
 
+If you are not using the green chunk-run buttons in RStudio, you can also copy-paste the `r` code chunks directly from this wiki page into the R console. Use the main visible chunks for running the analysis; the collapsed **Annotated code** chunks are there to help you understand what each line does.
+
 After working through the analysis, you can click **Knit** to render the full practical report.
 
 ---
