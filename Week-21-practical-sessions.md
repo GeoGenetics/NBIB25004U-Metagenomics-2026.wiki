@@ -2,17 +2,51 @@
 
 ## 📌 Overview
 
-In this practical you will analyse differential abundance patterns in microbiome data using an already assembled **phyloseq** object. The session starts with basic data inspection and exploratory visualisation, then compares four increasingly sophisticated approaches for identifying taxa that differ between **infant** and **adult** gut microbiomes.
+In this practical you will analyse differential abundance patterns in microbiome data using an already assembled **phyloseq** object. The session builds directly on the preceding theory session: raw read counts must first be normalised, microbiome abundance values violate simple test assumptions, thousands of taxon-level tests require FDR correction, and relative abundances are compositional. The practical starts with basic data inspection and exploratory visualisation, then compares four increasingly sophisticated approaches for identifying taxa that differ between **infant** and **adult** gut microbiomes.
 
-The workflow has seven conceptual phases:
+The workflow has eight conceptual phases:
 
 1. **Load and inspect the phyloseq object**
-2. **Visualise community composition and individual taxa**
-3. **Diagnose the statistical properties of microbiome abundance data**
-4. **Test age-associated taxa with a Wilcoxon rank-sum test**
-5. **Fit linear models with and without health-status adjustment**
-6. **Account for compositionality with CLR transformation and compare all methods**
-7. **Use constrained ordination to identify community-level drivers**
+2. **Understand read counts and choose an appropriate normalisation**
+3. **Visualise community composition and individual taxa**
+4. **Diagnose the statistical properties of microbiome abundance data**
+5. **Test age-associated taxa with a Wilcoxon rank-sum test**
+6. **Fit linear models with and without health-status adjustment**
+7. **Control false discoveries and account for compositionality**
+8. **Use constrained ordination to identify community-level drivers**
+
+---
+
+## 🚀 Launch the Prepared Binder Environment
+
+[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/GeoGenetics/NBIB25004U-Metagenomics-2026/r-studio?urlpath=rstudio)
+
+This practical is designed to run in the prepared **Binder RStudio environment** for the course. Binder opens the repository in a browser-based RStudio session with the required R packages and input data already available.
+
+### 🔹 Step 1 — Start Binder
+
+Click the **launch binder** badge above. The first launch can take **5-10 minutes** while the environment builds; later launches are usually faster if Binder has cached the image.
+
+---
+
+### 🔹 Step 2 — Open the practical Rmd
+
+When RStudio opens in the browser, use the **Files** pane to open:
+
+```text
+week21_differential_abundance/differential_abundance.Rmd
+```
+
+Run the document chunk by chunk, or click **Knit** to render the full practical after you have worked through the analysis.
+
+---
+
+### 🔹 Step 3 — Save anything you want to keep
+
+Binder sessions are temporary. Any edits, rendered HTML files, or notes created inside the session will disappear when the session shuts down.
+
+> ⚠️ **Before closing Binder**
+> Download your modified `.Rmd`, rendered `.html`, or any notes/results you want to keep.
 
 ---
 
@@ -110,11 +144,36 @@ The key metadata variables for this practical are:
 
 ---
 
+### 🔹 Step 4 — Remember what read counts measure
+
+The abundance layer in a microbiome object is a count matrix: taxa are rows, samples are columns, and the values are integer read counts. A read count does **not** directly measure the number of microbial cells or genomes in a sample. It measures how many sequencing reads happened to be assigned to a taxon after extraction, library preparation, sequencing, and classification.
+
+Two samples with identical biological composition can have very different total read counts because of technical factors such as pooling, PCR efficiency, multiplexing, and sequencing depth. This is why raw counts should not be compared sample-to-sample without normalisation.
+
+> 💡 **Theory link**
+> Library size is technical, not biology. The count of taxon *i* in sample *j* only becomes interpretable relative to the other counts in sample *j*.
+
+---
+
 ## 📊 2. Visualise Community Composition
 
 Before testing individual taxa, we first look at the overall community composition. This is a sanity check: if gut, oral, skin, or vaginal samples are compositionally distinct, that should be visible before formal modelling.
 
-### 🔹 Step 1 — Convert counts to relative abundance
+### 🔹 Step 1 — Choose the normalisation for the question
+
+The theory session introduced three common normalisation strategies:
+
+| Normalisation | What it does | Useful for | Main caution |
+| --- | --- | --- | --- |
+| Relative abundance | Divides each sample by its total count | Intuitive visualisation and first-pass summaries | Creates compositional data constrained to sum to one |
+| Rarefaction | Subsamples every sample to the same depth | Some alpha-diversity estimators | Throws away reads and is not used here for differential abundance |
+| CLR | Compares each taxon to the sample geometric mean | Compositionally aware modelling and ordination | Requires a pseudo-count for zeros and changes the scale |
+
+In this practical, relative abundance is used for visualisation and some first-pass tests. CLR is used later as the compositionally aware reference analysis. Rarefaction is deliberately not used for differential abundance because discarding reads can increase both false positives and false negatives.
+
+---
+
+### 🔹 Step 2 — Convert counts to relative abundance
 
 ```r
 ps_rel <- transform_sample_counts(ps, function(x) x / sum(x))
@@ -130,7 +189,7 @@ Raw read counts are affected by sequencing depth. Relative abundance places ever
 
 ---
 
-### 🔹 Step 2 — Aggregate taxa to genus level
+### 🔹 Step 3 — Aggregate taxa to genus level
 
 ```r
 ps_genus <- tax_glom(ps_rel, taxrank = "genus")
@@ -148,7 +207,7 @@ Aggregating to genus level reduces visual clutter while preserving a biologicall
 
 ---
 
-### 🔹 Step 3 — Reshape the data into long format
+### 🔹 Step 4 — Reshape the data into long format
 
 The Rmd creates a tidy long-format table called `dat_rel`:
 
@@ -224,6 +283,9 @@ Microbiome abundance data rarely satisfy the assumptions of simple parametric te
 2. **Right-skewed distributions**: most non-zero values are small, with a few large values.
 3. **Departure from normality**: taxon abundances do not follow a Gaussian distribution.
 
+> 🧠 **Why not just run a t-test?**
+> A t-test compares the difference between two group means to the spread within the groups. It is calibrated for roughly continuous, symmetric distributions with comparable variance. Microbiome relative abundances usually have a spike at zero, a long right tail, and strong non-normality, so the t-test's assumptions are often visibly wrong before any formal test is run.
+
 ### 🔹 Step 1 — Check zero-inflation
 
 ```r
@@ -284,6 +346,12 @@ If points followed the dashed line, a normal model would be plausible. Strong cu
 The **Wilcoxon rank-sum test** is a non-parametric alternative to a two-sample t-test. Instead of modelling the raw abundance values directly, it ranks all observations and asks whether one group tends to have higher ranks than the other.
 
 This makes it more robust to skewness, outliers, and non-normality.
+
+> 🧠 **What the Wilcoxon test is doing**
+> The test pools both groups, ranks all observations from smallest to largest, sums the ranks for one group, and asks whether that rank sum is more extreme than expected under the null hypothesis that group labels are exchangeable. With small samples the exact null distribution can be enumerated; with realistic sample sizes, `wilcox.test(..., exact = FALSE)` uses a normal approximation to the rank-sum statistic.
+
+> ⚠️ **Effect size note**
+> The Wilcoxon test itself gives a p-value, not a biological fold change. The practical therefore computes `log2_fc` separately from group means so that significance and enrichment magnitude can be interpreted together.
 
 ### 🔹 Step 1 — Run one Wilcoxon test per taxon
 
@@ -356,7 +424,28 @@ Taxa in the upper-left are significant and infant-enriched. Taxa in the upper-ri
 
 The next method fits a Gaussian model to log-transformed relative abundance. This is more parametric than the Wilcoxon test, but it has an important advantage: model formulas can be extended to include additional covariates.
 
-### 🔹 Step 1 — Fit a model for age only
+### 🔹 Step 1 — Understand logs and pseudo-counts
+
+Relative abundances span orders of magnitude. Taking logs compresses the right tail: a 10-fold change becomes the same-sized step on the log scale whether it occurs at high or low abundance.
+
+The problem is that microbiome data contain many zeros, and `log(0)` is undefined. The standard workaround is to add a small pseudo-count before logging:
+
+```text
+log10(relative abundance + ε)
+```
+
+| Pseudo-count choice | Consequence |
+| --- | --- |
+| Very small `ε` | Zeros sit far below non-zero values and may dominate sparse taxa |
+| Larger `ε` | Low real abundances and zeros become harder to distinguish |
+| `1e-6` in this Rmd | A common compromise for relative-abundance-scale data |
+
+> ⚠️ **Sanity check**
+> Pseudo-counts are not biologically measured values. If a conclusion depends strongly on the exact value of `ε`, treat it as fragile.
+
+---
+
+### 🔹 Step 2 — Fit a model for age only
 
 ```r
 glm_age_results <- dat_rel %>%
@@ -391,7 +480,7 @@ The model estimates the difference between adults and infants on the `log10(rela
 
 ---
 
-### 🔹 Step 2 — Compare model results to Wilcoxon results
+### 🔹 Step 3 — Compare model results to Wilcoxon results
 
 The GLM and Wilcoxon approaches should often agree on the strongest taxa, but they are not testing exactly the same thing:
 
@@ -456,7 +545,44 @@ Compare the adjusted and unadjusted GLM results:
 
 ---
 
-## 🧪 8. Compositional Analysis with CLR Transformation
+## 🧾 8. Control False Discoveries with FDR
+
+Differential abundance analysis usually tests many taxa. If 1,000 independent null hypotheses are tested at raw `p < 0.05`, about 50 false positives are expected by chance alone. This is why every result table in the practical reports a BH-adjusted `q_value`.
+
+### 🔹 Step 1 — Distinguish FWER and FDR
+
+| Error-control strategy | What it controls | Practical consequence |
+| --- | --- | --- |
+| FWER / Bonferroni | Probability of making any false positive | Very strict; often removes most microbiome signal |
+| FDR / Benjamini-Hochberg | Expected proportion of false positives among discoveries | More appropriate for high-dimensional screening |
+
+The practical uses **Benjamini-Hochberg FDR correction**:
+
+```r
+mutate(q_value = p.adjust(p_value, method = "BH"))
+```
+
+or equivalently for model outputs:
+
+```r
+mutate(q_value = p.adjust(p.value, method = "BH"))
+```
+
+> 💡 **How to report significance**
+> Use `q_value`, not the raw p-value, when deciding which taxa are significant. A threshold such as `q_value < 0.05` means that roughly 5% of the declared discoveries are expected to be false positives under the assumptions of the correction.
+
+---
+
+### 🔹 Step 2 — Interpret q-values together with effect sizes
+
+A small q-value means the association is statistically reliable under a method's assumptions. It does not guarantee that the effect is biologically large or robust to modelling choices. This is why the practical always pairs q-values with effect-size plots such as volcano plots, ranked bar charts, and cross-method comparisons.
+
+> ⚠️ **Practical rule**
+> Report the direction, effect size, and q-value together. A taxon with `q < 0.05` but tiny effect size is less biologically compelling than a taxon with a large, consistent effect across methods.
+
+---
+
+## 🧪 9. Compositional Analysis with CLR Transformation
 
 Relative abundances are **compositional** because all taxa in each sample sum to one. This creates dependence between taxa: if one taxon increases in relative abundance, at least one other taxon must decrease in relative terms, even if its absolute abundance did not change.
 
@@ -465,6 +591,18 @@ The **centred log-ratio (CLR)** transformation addresses this by expressing each
 ```text
 CLR(x_i) = log(x_i / geometric_mean(x))
 ```
+
+> 🧠 **The closure trap**
+> Imagine three taxa where only taxon A truly increases in absolute abundance. After converting to relative abundance, taxa B and C can appear to decrease even if their absolute amounts did not change. Someone else's increase can look like your decrease. CLR is designed to reduce this artefact by analysing log-ratios rather than closed proportions.
+
+> 💡 **Why the geometric mean?**
+> The geometric mean is multiplicative, which is natural for compositions where ratios matter more than raw differences. On the log scale, `log(geometric_mean(x))` is the average of the log values. CLR therefore takes logs and subtracts the sample's log-scale centre.
+
+| Mean | How to think about it | Why it matters here |
+| --- | --- | --- |
+| Arithmetic mean | Adds values and divides by count | Pulled upward by very abundant taxa |
+| Median | Middle sorted value | Robust, but not tied to log-ratio geometry |
+| Geometric mean | Multiplies values and takes the nth root | Natural centre for ratios and CLR |
 
 ### 🔹 Step 1 — Transform the phyloseq object
 
@@ -530,11 +668,11 @@ clr_age_adjusted_status_results <- dat_clr %>%
 The `ageadult` estimate is now a difference in CLR values between adults and infants, adjusted for health status.
 
 > 💡 **Why this is the most compositionally appropriate model in the practical**
-> The CLR model no longer treats raw relative abundances as independent absolute measurements. Instead, it models each taxon relative to the whole-community geometric mean.
+> The CLR model no longer treats raw relative abundances as independent absolute measurements. Instead, it models each taxon relative to the whole-community geometric mean. Distances in CLR space correspond to Aitchison distance, the standard geometry for compositional data.
 
 ---
 
-## 🔁 9. Compare Differential Abundance Methods
+## 🔁 10. Compare Differential Abundance Methods
 
 No single method gives the full truth. The practical therefore compares all four approaches:
 
@@ -626,11 +764,14 @@ The Rmd uses several plots to compare methods:
 
 ---
 
-## 🧭 10. Constrained Ordination with RDA
+## 🧭 11. Constrained Ordination with RDA
 
 The univariate tests above analyse one taxon at a time. Microbiomes are communities, so the practical ends with a multivariate method: **redundancy analysis (RDA)**.
 
 RDA asks whether the whole community composition is structured by explanatory variables such as `age` and `status`.
+
+> 💡 **Alpha vs beta/community-level analyses**
+> Alpha diversity asks how rich or even one sample is and returns one value per sample. Beta diversity asks how different samples are from each other and works with distances or ordination. RDA belongs to the second family: it tests whether whole-community structure aligns with metadata.
 
 ### 🔹 Step 1 — Build the CLR community matrix
 
@@ -659,6 +800,9 @@ rda_age <- rda(gut_clr_mat ~ age + status, data = gut_meta)
 ```
 
 This model constrains the ordination axes to combinations of `age` and `status`. In other words, the plot is not just describing total community variation; it is specifically showing the part of the variation explained by the predictors in the formula.
+
+> 🧠 **PCA vs RDA**
+> PCA finds the directions of greatest overall variance. RDA finds the directions of community variance that are best explained by the predictors in the model formula.
 
 ---
 
@@ -716,7 +860,7 @@ In the biplot:
 
 ---
 
-## 📊 11. How to Read the Practical Results
+## 📊 12. How to Read the Practical Results
 
 The practical deliberately shows several methods because differential abundance analysis is sensitive to assumptions. Use the following hierarchy when interpreting results:
 
