@@ -611,3 +611,287 @@ Questions to consider:
 * Do samples with more reads tend to show higher diversity?
 * Is the relationship stronger for Observed richness or Shannon diversity?
 * Why are richness metrics particularly sensitive to sequencing depth?
+
+
+
+## 🌍 3. Estimation and visualisation of beta diversity
+
+In this session, we will continue working with the same phyloseq object created in the previous practicals and use phyloseq's built-in functions to explore patterns of **beta diversity** across samples.
+
+Beta diversity describes the differences in community composition **between samples**. While alpha diversity focuses on how diverse each individual sample is, beta diversity asks whether some samples are compositionally more similar to each other than to the rest.
+
+In this practical, we will focus on two closely related goals:
+
+* estimating beta-diversity distances between samples,
+* and visualising those distances using ordination methods.
+
+Throughout the session, we will move from simple distance estimation to ordination, visual interpretation, and formal statistical testing.
+
+
+### 🔹 Step 1: Preparing the phyloseq object for beta-diversity analyses
+
+Before calculating beta diversity, it is important to remember that distances between samples depend strongly on how abundance values are represented.
+
+For example:
+
+* some distance metrics are usually applied to **relative abundances**,
+* while others are often based on **presence/absence** data,
+* and some metrics are more sensitive to abundant taxa than others.
+
+For this reason, we will first create alternative versions of the phyloseq object that contain transformed abundance tables.
+
+#### Relative-abundance transformation
+
+One common first step is to convert each sample to relative abundance so that the total abundance of every sample is scaled to 1.
+
+```r
+ps_rel <- transform_sample_counts(
+  ps,
+  function(x) x / sum(x)
+)
+
+sample_sums(ps_rel)
+```
+
+This transformation is often useful because it reduces the effect of differences in total sequencing depth and makes samples easier to compare on the basis of composition.
+
+#### Presence/absence transformation
+
+In some cases, we may want to focus only on whether a taxon is detected or not, without considering its abundance.
+
+```r
+ps_pa <- transform_sample_counts(
+  ps,
+  function(x){ifelse(x > 0, 1, 0)}
+)
+
+sample_sums(ps_pa)
+```
+
+This type of transformation is useful when we want to compare community membership rather than abundance structure.
+
+
+### 🔹 Step 2: Estimating beta-diversity distances
+
+phyloseq provides the function `distance()` to calculate pairwise distances between samples directly from a phyloseq object.
+
+The result is a distance matrix in which:
+
+* small values indicate that two samples are compositionally similar,
+* and large values indicate that they are more different.
+
+In this session, we will use two common beta-diversity metrics:
+
+* **Bray-Curtis distance**, which is based on abundance differences between samples,
+* and **Jaccard distance**, which focuses on shared versus unshared taxa.
+
+#### Bray-Curtis distance
+
+Bray-Curtis distance is one of the most widely used measures in microbial community analysis. It is sensitive to differences in taxon abundances and is therefore commonly applied to relative-abundance data.
+
+```r
+bray_dist <- distance(
+  ps_rel,
+  method = "bray"
+)
+
+bray_dist
+```
+
+#### Jaccard distance
+
+Jaccard distance is often applied to presence/absence data and focuses on whether the same taxa are present in two samples, regardless of their abundances.
+
+```r
+jaccard_dist <- distance(
+  ps_pa,
+  method = "jaccard"
+)
+
+jaccard_dist
+```
+
+These two distances capture different aspects of community variation, and they should therefore not be expected to produce identical results.
+
+
+### 🔹 Step 3: Ordination with phyloseq
+
+Distance matrices are difficult to interpret directly because they contain pairwise comparisons between all samples.
+
+Ordination methods help us summarise these relationships in a small number of dimensions so that patterns can be visualised more easily.
+
+phyloseq provides the function `ordinate()` to compute ordinations and `plot_ordination()` to visualise them.
+
+In this session, we will focus on two commonly used ordination methods:
+
+* **PCoA** (Principal Coordinates Analysis),
+* and **NMDS** (Non-metric Multidimensional Scaling).
+
+#### PCoA based on Bray-Curtis distance
+
+PCoA is a useful first ordination method because it attempts to represent the pairwise sample distances in a lower-dimensional Euclidean space.
+
+```r
+ord_bray <- ordinate(
+  ps_rel,
+  method = "PCoA",
+  distance = bray_dist
+)
+
+plot_ordination(
+  ps_rel,
+  ord_bray,
+  type = "samples",
+  color = "body_site"
+)
+```
+
+The resulting plot can be used to explore whether samples from the same body site tend to cluster together and whether different body-site categories appear compositionally distinct.
+
+#### Extracting the ordination coordinates
+
+The built-in plot is useful for quick inspection, but it is often convenient to extract the ordination coordinates as a standard data frame so that we can customise the visualisation further with ggplot2.
+
+```r
+ord_bray_df <- plot_ordination(
+  ps_rel,
+  ord_bray,
+  type = "samples",
+  justDF = TRUE
+)
+
+ord_bray_df$sample_id <- rownames(ord_bray_df)
+
+sample_df <- sample_data(ps_rel) %>%
+  data.frame() %>%
+  rownames_to_column("sample_id")
+
+ord_bray_df <- inner_join(
+  ord_bray_df,
+  sample_df,
+  by = "sample_id"
+)
+
+head(ord_bray_df)
+```
+
+Since the coordinates and metadata are combined into a single table, we can create a more flexible plot:
+
+```r
+ggplot(ord_bray_df, aes(x = Axis.1, y = Axis.2, color = body_site)) +
+  geom_point(size = 3) +
+  theme_bw()
+```
+
+#### NMDS based on Bray-Curtis distance
+
+NMDS is another commonly used ordination method in ecology and microbiome analysis. Unlike PCoA, it focuses on preserving the rank order of distances rather than the distances themselves.
+
+```r
+ord_nmds <- ordinate(
+  ps_rel,
+  method = "NMDS",
+  distance = "bray"
+)
+
+plot_ordination(
+  ps_rel,
+  ord_nmds,
+  type = "samples",
+  color = "body_site"
+)
+```
+
+NMDS is often particularly useful when ecological relationships are non-linear, although the results can vary slightly between runs because the algorithm uses an iterative optimisation procedure.
+
+
+#### 🧪 Exercise: Comparing Bray-Curtis and Jaccard
+
+Repeat the ordination workflow using the Jaccard distance matrix based on `ps_pa`.
+
+Tasks:
+
+1. Calculate a PCoA ordination from `jaccard_dist`.
+2. Plot the ordination coloured by `body_site`.
+3. Compare the resulting plot with the Bray-Curtis-based ordination.
+
+Questions to consider:
+
+* Do the same sample groups cluster together under both distance metrics?
+* Are the differences between groups stronger or weaker when only presence/absence information is used?
+* What does this suggest about the relative importance of taxon abundance versus taxon membership in your dataset?
+
+
+### 🔹 Step 4: Statistical testing of beta diversity
+
+Ordination plots are extremely useful for visual exploration, but they do not provide a formal statistical test of whether groups differ in community composition.
+
+For this, we will use **PERMANOVA** (Permutational Multivariate Analysis of Variance), implemented in the `vegan` package through the function `adonis2()`.
+
+Although this part goes slightly beyond phyloseq itself, the input objects are still derived directly from the phyloseq workflow.
+
+#### Combining the distance matrix with sample metadata
+
+Before running the test, we first extract the sample metadata associated with the phyloseq object.
+
+```r
+library(vegan)
+
+sample_df <- sample_data(ps_rel) %>%
+  data.frame()
+
+head(sample_df)
+```
+
+#### Testing whether body sites differ in composition
+
+```r
+adonis_bray <- adonis2(
+  bray_dist ~ body_site,
+  data = sample_df,
+  permutations = 999
+)
+
+adonis_bray
+```
+
+The output includes a p-value that helps us evaluate whether samples from different body sites differ in overall community composition.
+
+A small p-value suggests evidence that the centroids of the groups differ in multivariate space, whereas a larger p-value indicates that the observed separation could plausibly arise by chance.
+
+However, PERMANOVA results should always be interpreted carefully because significant results can sometimes be driven not only by differences in group location, but also by differences in within-group dispersion.
+
+#### Checking homogeneity of dispersion
+
+To evaluate this, we can use `betadisper()` from the vegan package.
+
+```r
+dispersion_bray <- betadisper(
+  bray_dist,
+  sample_df$body_site
+)
+
+anova(dispersion_bray)
+plot(dispersion_bray)
+```
+
+If dispersion differs strongly between groups, then a significant PERMANOVA result should be interpreted with caution.
+
+
+### 🔹 Step 5: DIY
+
+Now that you have explored the main tools for beta-diversity analysis, it is time to use them to investigate your own dataset.
+
+Some suggested goals are:
+
+1. Compare ordinations obtained from Bray-Curtis and Jaccard distances and describe which one appears to better separate your sample groups.
+
+2. Test whether body sites differ significantly in overall community composition using PERMANOVA.
+
+3. Check whether any apparent group separation may be influenced by unequal dispersion among groups.
+
+4. Try colouring the ordination plots by different metadata variables to evaluate whether other factors besides body site might explain the observed clustering patterns.
+
+5. Explore whether low-depth samples or rare taxa influence the ordination results by repeating the analysis after filtering.
+
+Remember that ordinations are exploratory visual summaries of multivariate relationships. They are extremely useful for pattern discovery, but they should always be interpreted together with the underlying distance metric, the applied transformation, and the biological meaning of the sample metadata.
