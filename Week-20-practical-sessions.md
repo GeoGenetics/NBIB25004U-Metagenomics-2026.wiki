@@ -828,7 +828,6 @@ Ordination plots are extremely useful for visual exploration, but they do not pr
 
 For this, we will use **PERMANOVA** (Permutational Multivariate Analysis of Variance), implemented in the `vegan` package through the function `adonis2()`.
 
-Although this part goes slightly beyond phyloseq itself, the input objects are still derived directly from the phyloseq workflow.
 
 #### Combining the distance matrix with sample metadata
 
@@ -880,7 +879,7 @@ If dispersion differs strongly between groups, then a significant PERMANOVA resu
 
 ### 🔹 Step 5: DIY
 
-Now that you have explored the main tools for beta-diversity analysis, it is time to use them to investigate your own dataset.
+Now that you have explored the main tools for beta-diversity analysis, it is time to use them to further investigate your dataset.
 
 Some suggested goals are:
 
