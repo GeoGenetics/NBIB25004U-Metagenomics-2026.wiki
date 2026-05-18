@@ -192,7 +192,7 @@ The most important packages for this practical are `phyloseq`, `tidyverse`, `veg
 ### 🔹 Step 3 — Load the phyloseq object
 
 ```r
-ps <- readRDS("../data/phyloseq_augmented_v3.rds")
+ps <- readRDS("data/phyloseq_augmented_v3.rds")
 
 ps
 sample_data(ps)
